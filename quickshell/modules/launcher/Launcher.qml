@@ -363,10 +363,10 @@ Scope {
         color: "transparent"
         WlrLayershell.namespace: "quickshell:launcher"
         WlrLayershell.layer: UserSettings.layout("appLauncher", { layer: "top" }).layer === "under" ? WlrLayer.Bottom : WlrLayer.Top
-        width: root.physicalMode
+        implicitWidth: root.physicalMode
             ? Math.min(520, Math.max(280, (Quickshell.screens[0]?.width ?? 1280) * 0.4)) * root.menuScale
             : (Quickshell.screens[0]?.width ?? 1280)
-        height: Quickshell.screens[0]?.height ?? 800
+        implicitHeight: Quickshell.screens[0]?.height ?? 800
         exclusiveZone: root.shown && root.physicalMode ? width : 0
 
         anchors {

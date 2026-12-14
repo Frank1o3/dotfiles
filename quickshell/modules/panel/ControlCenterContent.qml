@@ -19,6 +19,14 @@ RowLayout {
     property bool panelOpen: false
     property bool brightnessAvailable: false
     property string page: PanelState.targetPage || "home"
+    property string headerDateTime: Qt.formatDateTime(new Date(), "dddd, MMM d · hh:mm AP")
+
+    Timer {
+        interval: 1000
+        running: root.panelOpen
+        repeat: true
+        onTriggered: root.headerDateTime = Qt.formatDateTime(new Date(), "dddd, MMM d · hh:mm AP")
+    }
 
     Connections {
         target: PanelState
@@ -27,7 +35,10 @@ RowLayout {
         }
     }
     onPageChanged: PanelState.targetPage = root.page
-    onPanelOpenChanged: if (!panelOpen) PanelState.targetPage = "home"
+    onPanelOpenChanged: {
+        SysMonitor.active = panelOpen;
+        if (!panelOpen) PanelState.targetPage = "home";
+    }
 
     readonly property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
     readonly property string pageTitle: page === "notifications" ? "Notifications"
@@ -232,7 +243,7 @@ RowLayout {
                 }
                 Text {
                     text: root.page === "home"
-                        ? Qt.formatDateTime(new Date(), "dddd, MMM d · hh:mm AP")
+                        ? root.headerDateTime
                         : (root.page === "notifications" ? `${Notifications.count} unread notifications` : "Quick configuration & controls")
                     color: Colors.color(7)
                     font.family: Appearance.fontFamily
@@ -349,8 +360,18 @@ RowLayout {
                             }
                             QuickToggle {
                                 Layout.fillWidth: true
-                                icon: "󰊴"; label: "Game Mode"; active: GameMode.active; interactive: false
-                                subLabel: GameMode.active ? "Active" : "Idle"
+                                icon: "󰊴"; label: "Game Mode"; active: GameMode.active
+                                subLabel: GameMode.manualOverride
+                                    ? (GameMode.active ? "Manual · Active" : "Manual · Off")
+                                    : (GameMode.active ? "Active" : "Automatic")
+                                onClicked: GameMode.toggleManual()
+                            }
+                            QuickToggle {
+                                Layout.fillWidth: true
+                                icon: "󰸉"; label: "Wallpaper"
+                                active: false
+                                subLabel: "Open gallery"
+                                onClicked: Quickshell.execDetached(["qs", "ipc", "call", "wallpaper", "toggle"])
                             }
                             QuickToggle {
                                 Layout.fillWidth: true

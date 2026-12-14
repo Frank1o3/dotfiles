@@ -2,6 +2,17 @@
 local ok, wallust = pcall(require, "colors")
 local w_col = ok and wallust.general and wallust.general.col or {}
 local HOME = os.getenv("HOME") or "/home/franklin"
+local game_mode = false
+local runtime_dir = os.getenv("XDG_RUNTIME_DIR")
+local marker = runtime_dir and io.open(runtime_dir .. "/veyra-game-mode", "r")
+if marker then
+	game_mode = true
+	marker:close()
+end
+
+local screen_shader = game_mode
+	and ""
+	or HOME .. "/.config/hypr/shaders/glass-tint.frag"
 
 ---- LOOK AND FEEL: FLUID GLASS ----
 hl.config({
@@ -33,8 +44,8 @@ hl.config({
 		},
 		blur = {
 			enabled = true,
-			size = 10,
-			passes = 4,
+			size = 8,
+			passes = 3,
 			noise = 0.015,
 			contrast = 0.92,
 			brightness = 0.82,
@@ -45,7 +56,7 @@ hl.config({
 			new_optimizations = true,
 			xray = false,
 		},
-		screen_shader = HOME .. "/.config/hypr/shaders/glass-tint.frag",
+		screen_shader = screen_shader,
 	},
 	animations = { enabled = true },
 	cursor = { no_hardware_cursors = 2 },

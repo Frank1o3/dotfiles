@@ -10,11 +10,12 @@ Singleton {
     property int igpuUsage: -1
     property int memoryUsage: 0
     property int diskUsage: 0
+    property bool active: false
 
     Process {
         id: proc
         command: [`${Quickshell.env("HOME")}/.config/quickshell/scripts/sysmon.sh`]
-        running: !GameMode.active
+        running: root.active && !GameMode.active
 
         stdout: SplitParser {
             splitMarker: "\n"

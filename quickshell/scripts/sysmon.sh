@@ -30,5 +30,5 @@ while true; do
     disk=$(df -P / | awk 'NR==2 { gsub(/%/, "", $5); print $5+0 }')
 
     printf '{"cpu":%d,"igpu":%d,"memory":%d,"disk":%d}\n' "$cpu" "$igpu" "$memory" "$disk"
-    sleep 2
+    sleep 10
 done

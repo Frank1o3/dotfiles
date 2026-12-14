@@ -69,7 +69,7 @@ Item {
                     label: "Game Mode"
                     subLabel: GameMode.active ? "Performance" : "Automatic"
                     active: GameMode.active
-                    interactive: false
+                    onClicked: GameMode.toggleManual()
                 }
             }
 
@@ -132,35 +132,6 @@ Item {
                 font.family: Appearance.fontFamily
                 font.pixelSize: Appearance.fontSizeSmall
                 wrapMode: Text.Wrap
-            }
-
-            Repeater {
-                model: [
-                    { key: "bar", label: "Bar" },
-                    { key: "clock", label: "Clock" },
-                    { key: "stats", label: "System stats" },
-                    { key: "launcher", label: "Launcher dock" },
-                    { key: "appLauncher", label: "Launcher menu" }
-                ]
-                delegate: RowLayout {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Text {
-                        text: modelData.label
-                        color: Colors.textMuted
-                        font.family: Appearance.fontFamily
-                        font.pixelSize: Appearance.fontSizeSmall
-                        Layout.fillWidth: true
-                    }
-                    GlassButton {
-                        text: UserSettings.layout(modelData.key, { layer: "top" }).layer === "under" ? "Below windows" : "Above windows"
-                        onClicked: {
-                            const state = UserSettings.layout(modelData.key, { scale: 1, layer: "top" });
-                            state.layer = state.layer === "under" ? "top" : "under";
-                            UserSettings.setLayout(modelData.key, state);
-                        }
-                    }
-                }
             }
 
             GlassButton {

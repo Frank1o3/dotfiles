@@ -20,6 +20,7 @@ Scope {
     property var wallpaperColors: []
     property string searchQuery: ""
     property string viewMode: "shelf"
+    property bool applying: false
 
     onMappedChanged: OverlayState.wallpaperPickerMapped = mapped
 
@@ -82,9 +83,20 @@ Scope {
     function apply(path) {
         if (!path)
             return;
+        root.applying = true;
         applyProc.path = path;
         applyProc.running = true;
-        root.hide();
+        applyDoneTimer.restart();
+    }
+
+    Timer {
+        id: applyDoneTimer
+        interval: 1400
+        repeat: false
+        onTriggered: {
+            root.applying = false;
+            root.hide();
+        }
     }
 
     function selectRandom() {
@@ -211,7 +223,14 @@ Scope {
                                 radius: 10
                                 color: root.viewMode === "grid" ? Colors.accentSurface : Colors.surfaceSubtle
                                 Text { anchors.centerIn: parent; text: "Grid"; color: Colors.foreground; font.family: Appearance.fontFamily; font.pixelSize: Appearance.fontSizeSmall }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.viewMode = "grid" }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.viewMode = "grid";
+                                        Qt.callLater(() => wallpaperGrid.forceActiveFocus());
+                                    }
+                                }
                             }
                             Rectangle {
                                 Layout.preferredWidth: 52
@@ -219,7 +238,14 @@ Scope {
                                 radius: 10
                                 color: root.viewMode === "shelf" ? Colors.accentSurface : Colors.surfaceSubtle
                                 Text { anchors.centerIn: parent; text: "Shelf"; color: Colors.foreground; font.family: Appearance.fontFamily; font.pixelSize: Appearance.fontSizeSmall }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.viewMode = "shelf" }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.viewMode = "shelf";
+                                        Qt.callLater(() => carousel.forceActiveFocus());
+                                    }
+                                }
                             }
                         }
 
@@ -265,7 +291,10 @@ Scope {
                                         font.pixelSize: 12
                                         color: Colors.foreground
                                         clip: true
-                                        onTextChanged: root.searchQuery = text
+                                        onTextChanged: {
+                                            root.searchQuery = text;
+                                            Qt.callLater(() => carousel.currentIndex = root.filteredWallpapers.length > 0 ? 0 : -1);
+                                        }
                                         Keys.onReturnPressed: if (carousel.currentItem) root.apply(carousel.currentItem.modelData.path)
                                         Keys.onEnterPressed: if (carousel.currentItem) root.apply(carousel.currentItem.modelData.path)
                                     }
@@ -321,6 +350,15 @@ Scope {
                         Keys.onDownPressed: incrementCurrentIndex()
                         Keys.onReturnPressed: if (currentItem) root.apply(currentItem.modelData.path)
                         Keys.onEnterPressed: if (currentItem) root.apply(currentItem.modelData.path)
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: event => {
+                                if (event.angleDelta.y > 0)
+                                    decrementCurrentIndex();
+                                else if (event.angleDelta.y < 0)
+                                    incrementCurrentIndex();
+                            }
+                        }
                         onCountChanged: {
                             if (count === 0) currentIndex = -1;
                             else if (currentIndex < 0 || currentIndex >= count) currentIndex = 0;
@@ -351,6 +389,8 @@ Scope {
                             z: Math.round((PathView.coverScale ?? 1) * 100)
                             scale: PathView.coverScale ?? 1
                             opacity: PathView.coverOpacity ?? 1
+                            Behavior on scale { NumberAnimation { duration: Appearance.animNormal; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: Appearance.animFast } }
                             transform: Rotation {
                                 origin.x: cell.width / 2
                                 origin.y: cell.height / 2
@@ -424,9 +464,17 @@ Scope {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
+                        focus: true
+                        readonly property int columns: Math.max(1, Math.floor(width / cellWidth))
                         cellWidth: width / 4
                         cellHeight: Math.max(120, Math.min(210, height / 2))
                         model: root.filteredWallpapers
+                        Keys.onLeftPressed: if (currentIndex >= 1) currentIndex--
+                        Keys.onRightPressed: if (currentIndex + 1 < count) currentIndex++
+                        Keys.onUpPressed: if (currentIndex >= columns) currentIndex -= columns
+                        Keys.onDownPressed: if (currentIndex + columns < count) currentIndex += columns
+                        Keys.onReturnPressed: if (currentItem) root.apply(currentItem.modelData.path)
+                        Keys.onEnterPressed: if (currentItem) root.apply(currentItem.modelData.path)
 
                         delegate: Item {
                             id: gridCell
@@ -469,10 +517,8 @@ Scope {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        carousel.currentIndex = gridCell.index;
-                                        root.apply(gridCell.modelData.path);
-                                    }
+                                    onClicked: carousel.currentIndex = gridCell.index
+                                    onDoubleClicked: root.apply(gridCell.modelData.path)
                                 }
                             }
                         }
@@ -529,9 +575,9 @@ Scope {
                                 font.pixelSize: 10
                             }
                             GlassButton {
-                                text: "Apply wallpaper  ↵"
+                                text: root.applying ? "Applying…" : "Apply wallpaper  ↵"
                                 accent: true
-                                enabled: !!carousel.currentItem
+                                enabled: !!carousel.currentItem && !root.applying
                                 onClicked: if (carousel.currentItem) root.apply(carousel.currentItem.modelData.path)
                             }
                         }

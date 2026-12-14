@@ -177,6 +177,12 @@ hl.bind(
 	hl.dsp.exec_cmd(script_powermenu)
 )
 
+-- Open the power menu when the hardware power key is pressed.
+hl.bind(
+	"XF86PowerOff",
+	hl.dsp.exec_cmd(script_powermenu)
+)
+
 -- Searchable guide to the desktop shortcuts.
 hl.bind(
 	mainMod .. " + slash",
@@ -389,13 +395,13 @@ hl.bind(
 -- Select region
 hl.bind(
 	"Print",
-	hl.dsp.exec_cmd("grimblast --notify copy area")
+	hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | wl-copy")
 )
 
 -- Active window
 hl.bind(
 	mainMod .. " + Print",
-	hl.dsp.exec_cmd("grimblast --notify copy active")
+	hl.dsp.exec_cmd("grim -g \"$(hyprctl activewindow -j | jq -r '.at as $at | .size as $size | \"\\($at[0]),\\($at[1]) \\($size[0])x\\($size[1])\"')\" - | wl-copy")
 )
 
 -- =========================================================

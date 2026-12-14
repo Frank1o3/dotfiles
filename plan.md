@@ -4,6 +4,8 @@
 
 Bring the Hyprland desktop closer to the supplied Quickshell references: a calm, wallpaper-led glass look with a compact top bar, a unified command center, an animated wallpaper browser, and matching lock and login screens. Keep the setup practical, readable, keyboard-friendly, and installable through this repository's existing scripts.
 
+Keep the desktop and Veyra installation resource-conscious as well. Treat idle RAM and CPU use, background polling, startup services, installed package footprint, and ISO size/build complexity as explicit design constraints. Prefer optional or on-demand features where they do not need to run continuously.
+
 The references suggest a dark translucent base with soft blur, rounded layered surfaces, thin bright edges, restrained highlights, and accents sampled from the wallpaper. The warm dashboard reference is useful for layout ideas; the overall palette should still follow the selected wallpaper rather than hard-code that image's colors.
 
 ## Current repository starting point
@@ -78,12 +80,13 @@ Record the output of `quickshell --version` (or the installed command's equivale
 
 ## Work sequence
 
-1. **Documentation and compatibility inventory** — consult relevant supplied 0.3.2 module docs; inspect the current QML, installed command versions, SDDM engine, Qt/GTK theme capabilities, and package names for the target distribution.
+1. **Documentation, compatibility, and resource inventory** — consult relevant supplied 0.3.2 module docs; inspect the current QML, installed command versions, SDDM engine, Qt/GTK theme capabilities, and package names for the target distribution. Record a quiet-session baseline (process RSS, idle CPU, and total memory) and identify recurring polls, daemons, and expensive visual effects before optimizing.
 2. **Shared theme foundation** — consolidate visual tokens and wallpaper palette flow; align Quickshell components, Hyprlock, SDDM, GTK, and Qt settings around those tokens.
 3. **Command-center navigation** — replace separate detail windows with an animated in-panel page stack, retaining functional service controls and adding empty/error states.
 4. **Wallpaper coverflow** — build the perspective carousel and pointer/keyboard interaction on top of the current wallpaper listing/application path.
 5. **Login and lock refinement** — complete matching backgrounds, surfaces, typography, controls, and resolution behavior after the target SDDM/Qt path is confirmed.
-6. **Install and handoff integration** — update package and setup/sync documentation as needed; ensure the existing install flow applies the complete theme consistently.
+6. **Resource and install-flow review** — measure Quickshell and desktop idle costs, reduce unnecessary polling or always-running helpers, and make nonessential dashboard/visualizer features on-demand or configurable where practical. Review package groups so the desktop essentials are distinct from development tools and optional extras. Inspect Veyra's actual ISO build and install flow for duplicated package work, multi-profile cache/ISO size costs, first-boot tasks, and package-source choices; preserve reliable offline installation while improving the size, time, or installed footprint where evidence supports it.
+7. **Install and handoff integration** — update package and setup/sync documentation as needed; ensure the existing install flow applies the complete theme consistently and explain the minimal/optional package choices.
 
 ## Later Veyra OS integration
 
@@ -96,6 +99,7 @@ Planned follow-up topics from the user (not yet investigated or implemented):
 - Decide how AUR-sourced packages should be delivered and installed. Evaluate package-source and offline/cache constraints from the real ISO build; do not assume the live ISO contains a reusable pacstrap cache.
 - Investigate Quickshell's `Quickshell.Services.Greetd` and `Quickshell.Services.Pam` APIs for a Veyra login greeter, including the service/session lifecycle, authentication, packaging, and failure recovery.
 - Treat login and lock as separate responsibilities. Determine what would provide the post-login lock screen, and preserve the existing SDDM-based path on the user's CachyOS machine unless a compatible alternative is established.
+- Make Veyra's installed system and build/install method leaner without losing its offline-capable install path. Compare profile-specific package archives and current cache duplication, separate the base desktop from development packages, and identify which services should be enabled by default. Measure both ISO size/build time and installed idle resource use before choosing changes.
 
 The Greetd idea is a research question, not a selected design yet. Confirm the module's actual 0.3.2 capabilities and the Veyra boot/session architecture before deciding whether it can replace SDDM in that OS.
 
@@ -125,6 +129,42 @@ The earlier plan stages have been implemented across the dotfiles: wallpaper-der
 
 The top bar now uses one dark, high-contrast capsule with workspace navigation on the left, media and clock in the middle, and compact device/tray controls on the right. CPU and memory readouts no longer crowd the bar; live system statistics remain available in the control center. The control center now follows a wide dashboard pattern with a persistent navigation rail, overview cards, and dedicated Wi-Fi, Bluetooth, and system pages. The launcher now has a wider result list with application descriptions and improved keyboard cues. The wallpaper picker uses a larger active preview with a clear Apply action and dimmed backdrop. Cava bars are bottom-aligned so they grow upward, and Bluetooth's unavailable-adapter path no longer reads `devices` from null. These changes still need live-session review before calling the rice complete.
 
+### Resource and install-flow concern (2026-11-07)
+
+The user's process snapshot shows Quickshell at about 370 MiB RSS and Hyprland at about 193 MiB RSS shortly after login; `auto-cpufreq` and `bpftune` are also running. This is an initial signal, not yet a stable idle baseline. Inspect Quickshell's own recurring processes first: `SysMonitor.qml` launches a shell script every two seconds, Cava runs continuously when game mode is off, and the wallpaper daemon and shell start with the session. Measure their actual idle CPU/RAM impact and determine whether Cava, detailed statistics, and costly blur/animation effects can be suspended when hidden or disabled in a low-resource profile.
+
+The Veyra checkout is now present at `../Veyra` and should be inspected directly. Its current build stages generic, v3, v4, and znver4 package caches by default; the installer supports cache/network choices and installs the full `BASE_PACKAGES` set. Review archive duplication across profiles, ISO size/build time, baseline versus development packages, and enabled services. Do not remove offline cache support or make broad service changes until their install-time and runtime effects are measured.
+
 ### Validation already recorded
 
 Local inventory: Quickshell 0.3.2, Qt 6.12, SDDM 0.21.0, GTK 4.24.1. The `sddm --version` invocation aborts on this machine, so the package database and Qt 6 linkage were used as evidence. Earlier `qmllint`, shell/Lua/Python syntax checks, `git diff --check`, isolated Wallust palette generation, Quickshell runtime loading, and an SDDM Qt 6 staged-theme preview passed. The recent Quickshell navigation and wallpaper picker QML also passed `qmllint`. Authentication and a real display-manager session were not exercised; GTK/Qt app windows and Hyprlock were not launched for visual review. Existing worktree edits remain uncommitted and must be preserved. Review and install this rice before making OS-level changes in Veyra.
+
+### Current implementation pass
+
+- Fish startup now sources a wallpaper-generated color palette, while retaining a Catppuccin fallback. The shell prompt and generated Starship theme follow the active wallpaper palette. Utility functions have argument guards and clearer failure behavior.
+- Idle sampling has been lowered across bar widgets, system analytics, and Game Mode detection. Cava now runs only while a media player is playing and outside Game Mode. Game Mode restores the currently selected persistent wallpaper instead of resetting it to the default.
+- Hyprland glass blur uses a lighter 8-size/3-pass setting, preserving the layered look with a lower compositor cost.
+- Existing QML/live-session review items remain; this pass is not a substitute for visual validation in the active Hyprland session.
+
+### Audio and resource follow-up
+
+- MPRIS position and duration are now treated as seconds (the 0:00/0:00 issue was an incorrect microsecond conversion). The Audio page emits position updates every 250 ms while playing so the seek bar and timestamps follow playback.
+- Cava now starts from the MPRIS `isPlaying` state rather than the playback enum and only while outside Game Mode.
+- Desktop clock, CPU/RAM/disk widgets, and the desktop app launcher are removed from the shell; system sampling is enabled only while the control-center panel is open.
+- The control-center header date/time updates once per second while open.
+- Game Mode uses a runtime marker and config reload to omit the custom screen shader, in addition to disabling blur, shadow, rounding, animation, and wallpaper effects.
+
+### Wallpaper gallery follow-up
+
+- The shelf now smooths scale and opacity changes between cards and supports mouse/touchpad wheel navigation.
+- Search reset restores selection to the first filtered wallpaper.
+- Switching between shelf and grid moves keyboard focus to the active view.
+- Grid view supports arrow and Enter navigation; clicking selects, double-clicking applies, and Apply remains available from the footer.
+- Wallpaper application exposes a short “Applying…” state before closing the gallery.
+
+### Modern shell integration follow-up
+
+- Game Mode now supports automatic detection and a manual control from the control center or Settings, with IPC actions for enable, disable, toggle, and reset.
+- The control-center home page includes direct access to the wallpaper gallery.
+- Package setup explicitly includes the networking, Bluetooth, PipeWire, brightness, notification, wallpaper daemon, Game Mode, SDDM, and desktop portal dependencies used by the rice.
+- Launcher PanelWindow sizing uses `implicitWidth`/`implicitHeight`. Qt Labs Settings remains in use until the QtCore API on this installed Qt build is confirmed compatible.

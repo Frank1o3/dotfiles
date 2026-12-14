@@ -29,12 +29,21 @@ ColumnLayout {
         objects: [root.sink, root.source].concat(root.sinks).concat(root.streams)
     }
 
-    function formatTime(microseconds) {
-        if (!microseconds || isNaN(microseconds) || microseconds <= 0) return "0:00";
-        const totalSeconds = Math.floor(microseconds / 1000000);
+    function formatTime(seconds) {
+        if (!seconds || isNaN(seconds) || seconds <= 0) return "0:00";
+        const totalSeconds = Math.floor(seconds);
         const mins = Math.floor(totalSeconds / 60);
         const secs = totalSeconds % 60;
         return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+    }
+
+    Timer {
+        interval: 250
+        repeat: true
+        running: !!root.player
+            && root.player.positionSupported
+            && root.player.playbackState === MprisPlaybackState.Playing
+        onTriggered: root.player.positionChanged()
     }
 
     // Header row with title & player selector

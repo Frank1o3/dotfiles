@@ -9,12 +9,12 @@ Singleton {
     id: root
 
     property var values: [10, 15, 25, 40, 35, 20, 15, 10]
-    readonly property bool isPlaying: Mpris.players.values.some(p => p.playbackState === MprisPlaybackState.Playing)
+    readonly property bool isPlaying: Mpris.players.values.some(p => p.isPlaying)
 
     Process {
         id: proc
         command: ["sh", `${Quickshell.env("HOME")}/.config/quickshell/scripts/cava.sh`]
-        running: !GameMode.active
+        running: root.isPlaying && !GameMode.active
 
         stdout: SplitParser {
             splitMarker: "\n"

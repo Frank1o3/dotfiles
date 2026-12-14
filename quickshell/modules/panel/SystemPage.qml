@@ -37,7 +37,7 @@ ColumnLayout {
     }
 
     Timer {
-        interval: 3000
+        interval: 10000
         running: !GameMode.active
         repeat: true
         onTriggered: if (!statsProc.running) statsProc.running = true
@@ -54,7 +54,7 @@ ColumnLayout {
         }
 
         Text {
-            text: "Auto-Refresh: 3s"
+            text: "Auto-Refresh: 10s"
             color: Colors.color(7)
             font.family: Appearance.fontFamily
             font.pixelSize: 10

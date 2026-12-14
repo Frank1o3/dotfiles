@@ -8,11 +8,35 @@ Singleton {
 
     // True if EITHER a game explicitly registered with gamemoded,
     // OR a window matching one of your tagged game classes is open.
-    property bool active: gamemodeActive || windowMatch
+    property bool manualOverride: false
+    property bool manualActive: false
+    readonly property bool active: manualOverride ? manualActive : gamemodeActive || windowMatch
 
     property bool gamemodeActive: false
     property bool windowMatch: false
     property bool effectsApplied: false
+
+    IpcHandler {
+        target: "gamemode"
+        function toggle(): void { root.toggleManual() }
+        function enable(): void { root.setManual(true) }
+        function disable(): void { root.setManual(false) }
+        function reset(): void { root.resetManual() }
+    }
+
+    function setManual(enabled) {
+        root.manualOverride = true;
+        root.manualActive = enabled;
+    }
+
+    function toggleManual() {
+        root.setManual(!root.active);
+    }
+
+    function resetManual() {
+        root.manualOverride = false;
+        root.manualActive = false;
+    }
 
     function updateEffects() {
         if (root.effectsApplied === root.active)
@@ -55,7 +79,7 @@ Singleton {
     }
 
     Timer {
-        interval: 3000
+        interval: 10000
         running: true
         repeat: true
         onTriggered: {
