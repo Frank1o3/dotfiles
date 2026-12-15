@@ -226,7 +226,7 @@ hl.window_rule({
 	name = "minecraft",
 
 	match = {
-		initial_class = "^Minecraft.*$",
+		initial_title = "^Minecraft.*$",
 	},
 
 	fullscreen = false,
