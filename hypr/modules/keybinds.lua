@@ -23,7 +23,6 @@ local mainMod              = "SUPER"
 local script_power         = CONFIG_DIR .. "/scripts/power-menu.sh"
 local script_games         = CONFIG_DIR .. "/scripts/wofi-games.sh"
 local script_audio         = CONFIG_DIR .. "/scripts/toggle-audio.sh"
-local script_emoticon      = CONFIG_DIR .. "/scripts/emoticon.py"
 
 -- QuickShell
 local script_launcher      = "qs ipc call launcher toggle"
@@ -59,7 +58,7 @@ hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd(script_games))
 
 -- Emoji / emoticon picker
-hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(script_emoticon))
+hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("qs ipc call emoji toggle"))
 
 -- =========================================================
 -- WINDOW MANAGEMENT

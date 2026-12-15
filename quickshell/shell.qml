@@ -12,6 +12,7 @@ import qs.modules.panel
 import qs.modules.cheatsheet
 import qs.modules.polkit
 import qs.modules.lockscreen
+import qs.modules.emoji
 
 ShellRoot {
     Bar {}
@@ -22,4 +23,5 @@ ShellRoot {
     Cheatsheet {}
     PolkitDialog {}
     LockScreen {}
+    EmojiPicker {}
 }

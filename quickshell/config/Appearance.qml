@@ -19,6 +19,7 @@ Singleton {
     readonly property string fontFamily: "Inter"
     readonly property string monoFont: "JetBrainsMono Nerd Font"
     readonly property string iconFont: "JetBrainsMono Nerd Font"
+    readonly property string emojiFont: "Noto Color Emoji"
     readonly property int fontSize: 13
     readonly property int fontSizeSmall: 11
     readonly property int fontSizeLarge: 16

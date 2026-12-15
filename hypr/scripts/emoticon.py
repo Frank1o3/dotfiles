@@ -3,6 +3,9 @@
 import tkinter as tk
 import subprocess
 
+UI_FONT = "Inter"
+EMOJI_FONT = "Noto Color Emoji"
+
 
 class KaomojiPicker:
     def __init__(self, root):
@@ -108,7 +111,7 @@ class KaomojiPicker:
             text="Kaomoji Picker",
             bg="#111111",
             fg=self.accent_color,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
         )
         title_label.pack(side="left", padx=10, pady=5)
         title_label.bind("<Button-1>", self.start_move)
@@ -119,7 +122,7 @@ class KaomojiPicker:
             text="✕",
             bg="#111111",
             fg=self.accent_color,
-            font=("Segoe UI", 10),
+            font=(UI_FONT, 10),
             bd=0,
             relief="flat",
             activebackground="#e81123",
@@ -150,7 +153,7 @@ class KaomojiPicker:
             bg=self.btn_bg,
             fg=self.text_color,
             insertbackground=self.text_color,
-            font=("Segoe UI", 10),
+            font=(UI_FONT, 10),
             relief="flat",
         )
         search_entry.pack(fill="x", ipady=4)
@@ -231,7 +234,7 @@ class KaomojiPicker:
                 text=category,
                 bg=self.bg_color,
                 fg=self.accent_color,
-                font=("Segoe UI", 10, "bold"),
+                font=(UI_FONT, 10, "bold"),
                 anchor="w",
             )
             lbl.grid(row=row, column=0, columnspan=5, sticky="w", pady=(10, 4), padx=5)
@@ -243,7 +246,7 @@ class KaomojiPicker:
                 btn = tk.Button(
                     self.scroll_frame,
                     text=face,
-                    font=("Segoe UI Emoji", 10),
+                    font=(EMOJI_FONT, 10),
                     bg=self.btn_bg,
                     fg=self.text_color,
                     activebackground=self.btn_hover,

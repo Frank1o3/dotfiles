@@ -123,22 +123,28 @@ Scope {
 
                 GlassCard {
                     id: barCapsule
-                    x: win.widgetMode ? UserSettings.position("bar", 0.5, 0.01).x * Math.max(0, win.width - width) : 0
-                    y: win.widgetMode ? UserSettings.position("bar", 0.5, 0.01).y * Math.max(0, win.height - height) : 0
-                    height: win.widgetMode ? parent.height - 10 : parent.height
-                    width: win.widgetMode ? barContent.implicitWidth + 30 : win.width
+                    x: win.widgetMode ? UserSettings.position("bar", 0.5, 0.01).x * Math.max(0, win.width - width) : 14
+                    y: win.widgetMode ? UserSettings.position("bar", 0.5, 0.01).y * Math.max(0, win.height - height) : 6
+                    height: win.widgetMode ? parent.height - 10 : parent.height - 12
+                    // Keep the floating pill visually stable when optional
+                    // content (especially tray items or media controls) is
+                    // absent. The spacers below then keep its three groups
+                    // anchored left / center / right instead of bunching up.
+                    width: win.widgetMode
+                        ? Math.min(Math.max(1, win.width - 24), Math.max(barContent.implicitWidth + 30, 680))
+                        : Math.max(1, win.width - 28)
                     transform: Scale {
                         origin.x: win.widgetMode ? 0 : barCapsule.width / 2
                         origin.y: 0
                         xScale: win.widgetMode ? win.barScale : 1
                         yScale: win.barScale
                     }
-                    cardRadius: win.widgetMode ? height / 2 : 0
-                    surfaceOpacity: win.widgetMode ? Appearance.surfaceOpacity : 1
+                    cardRadius: win.widgetMode ? height / 2 : Appearance.radiusLarge
+                    surfaceOpacity: win.widgetMode ? Appearance.surfaceOpacity : 0.84
                     borderColor: Colors.outline
-                    borderWidth: win.widgetMode ? 1 : 0
-                    shadowRadius: win.widgetMode ? Appearance.shadowRadiusMedium : 0
-                    shadowOffset: win.widgetMode ? Appearance.shadowOffsetSmall : 0
+                    borderWidth: 1
+                    shadowRadius: win.widgetMode ? Appearance.shadowRadiusMedium : Appearance.shadowRadiusSmall
+                    shadowOffset: Appearance.shadowOffsetSmall
 
                     HoverHandler {
                         enabled: win.autoHide
@@ -203,7 +209,7 @@ Scope {
                             color: Colors.divider
                         }
 
-                        Item { Layout.fillWidth: !win.widgetMode }
+                        Item { Layout.fillWidth: true }
 
                         RowLayout {
                             id: centerContent
@@ -220,7 +226,7 @@ Scope {
 
                         }
 
-                        Item { Layout.fillWidth: !win.widgetMode }
+                        Item { Layout.fillWidth: true }
 
                         Rectangle {
                             Layout.preferredWidth: 1

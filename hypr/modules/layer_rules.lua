@@ -6,4 +6,5 @@ hl.layer_rule({ match = { namespace = "quickshell:panel" }, blur = true, ignore_
 hl.layer_rule({ match = { namespace = "quickshell:toasts" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "quickshell:powermenu" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "quickshell:wallpaper" }, blur = true, ignore_alpha = 0.05 })
+hl.layer_rule({ match = { namespace = "quickshell:emoji" }, blur = true, ignore_alpha = 0.05 })
 
