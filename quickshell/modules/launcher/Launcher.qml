@@ -235,10 +235,18 @@ Scope {
                 }
 
                 width: root.physicalMode ? parent.width : Math.min(640, win.width - 48)
-                height: root.physicalMode ? parent.height : Math.min(contentColumn.implicitHeight + 40, win.height - 100)
+                height: root.physicalMode ? parent.height : Math.min(
+                    136
+                    + (searchField.text.length === 0 && root.recents.length > 0 ? 24 : 0)
+                    + Math.max(56, Math.min(root.filteredApps.length, 6) * 64),
+                    win.height - 100
+                )
+                Behavior on height {
+                    NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized }
+                }
 
                 cardRadius: root.physicalMode ? 0 : Appearance.radiusLarge + 2
-                surfaceOpacity: root.physicalMode ? 0.96 : Appearance.panelOpacity
+                surfaceOpacity: root.physicalMode ? 0.96 : 0.86
                 borderWidth: root.physicalMode ? 0 : 1
                 shadowRadius: root.physicalMode ? 0 : Appearance.shadowRadiusLarge
                 shadowOffset: root.physicalMode ? 0 : Appearance.shadowOffsetLarge
