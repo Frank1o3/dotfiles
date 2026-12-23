@@ -1,7 +1,6 @@
 ---- LAYER RULES (Quickshell surfaces) ----
 
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, blur = true, ignore_alpha = 0.05 })
-hl.layer_rule({ match = { namespace = "quickshell:launcher" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "quickshell:panel" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "quickshell:toasts" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "quickshell:osd" }, blur = true, ignore_alpha = 0.05 })

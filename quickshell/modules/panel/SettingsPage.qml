@@ -141,13 +141,6 @@ Item {
                         wrapMode: Text.Wrap
                     }
 
-                    GlassButton {
-                        Layout.fillWidth: true
-                        icon: "󰩨"
-                        text: UserSettings.layoutEditMode ? "Finish arranging elements" : "Arrange & resize shell elements"
-                        accent: UserSettings.layoutEditMode
-                        onClicked: UserSettings.layoutEditMode = !UserSettings.layoutEditMode
-                    }
                 }
             }
 

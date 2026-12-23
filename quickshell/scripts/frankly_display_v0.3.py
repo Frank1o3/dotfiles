@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import errno
 import fcntl
+import json
 import os
 import re
 import sys
@@ -53,6 +54,7 @@ VERIFY_AFTER_SET_DELAY_SECONDS = 0.150
 
 I2C_SYSFS = Path("/sys/bus/i2c/devices")
 BACKLIGHT_SYSFS = Path("/sys/class/backlight")
+DRM_SYSFS = Path("/sys/class/drm")
 
 
 class DisplayError(RuntimeError):
@@ -375,6 +377,170 @@ def _backlight_device_path(device_name: str) -> Path:
     return path
 
 
+def discover_brightness() -> tuple[str, str, int, int]:
+    """Find the first usable connected DDC monitor, then a kernel backlight."""
+    seen_buses: set[int] = set()
+    connectors = sorted(DRM_SYSFS.glob("card*-*/ddc"))
+    for ddc_link in connectors:
+        try:
+            match = re.search(r"i2c-(\d+)", str(ddc_link.resolve()))
+            if not match:
+                continue
+            bus = int(match.group(1))
+            if bus in seen_buses or not Path(f"/dev/i2c-{bus}").exists():
+                continue
+            seen_buses.add(bus)
+            with DDCMonitor(bus) as monitor:
+                value = monitor.get_vcp(VCP_BRIGHTNESS)
+            if value.maximum > 0:
+                return "ddc", str(bus), value.current, value.maximum
+        except (DisplayError, OSError):
+            continue
+
+    if BACKLIGHT_SYSFS.is_dir():
+        for device in sorted(path for path in BACKLIGHT_SYSFS.iterdir() if path.is_dir()):
+            current = _read_int(device / "brightness")
+            maximum = _read_int(device / "max_brightness")
+            if current is not None and maximum is not None and maximum > 0:
+                return "backlight", device.name, current, maximum
+    raise DisplayError("no usable DDC monitor or kernel backlight was detected")
+
+
+def auto_get() -> int:
+    kind, device, current, maximum = discover_brightness()
+    print(json.dumps({"available": True, "kind": kind, "device": device,
+                      "percent": round(current * 100 / maximum)}))
+    return 0
+
+
+def auto_set(percent: int) -> int:
+    if not 0 <= percent <= 100:
+        raise ValueError("percentage must be between 0 and 100")
+    kind, device, _current, maximum = discover_brightness()
+    value = round(maximum * percent / 100)
+    if kind == "ddc":
+        with DDCMonitor(int(device)) as monitor:
+            monitor.set_vcp(value)
+    else:
+        set_backlight_percent(device, percent)
+    print(json.dumps({"available": True, "kind": kind, "device": device,
+                      "percent": percent}))
+    return 0
+
+
+def discover_devices() -> list[dict[str, str | int]]:
+    """Return every usable connected DDC monitor and kernel backlight."""
+    devices: list[dict[str, str | int]] = []
+    seen_buses: set[int] = set()
+    for ddc_link in sorted(DRM_SYSFS.glob("card*-*/ddc")):
+        try:
+            match = re.search(r"i2c-(\d+)", str(ddc_link.resolve()))
+            if not match:
+                continue
+            bus = int(match.group(1))
+            if bus in seen_buses or not Path(f"/dev/i2c-{bus}").exists():
+                continue
+            seen_buses.add(bus)
+            with DDCMonitor(bus) as monitor:
+                value = monitor.get_vcp(VCP_BRIGHTNESS)
+            if value.maximum <= 0:
+                continue
+            connector = ddc_link.parent.name.removeprefix("card")
+            label = connector.split("-", 1)[-1]
+            devices.append({"id": f"ddc:{bus}", "kind": "ddc", "device": str(bus),
+                            "label": label, "percent": round(value.percent),
+                            "maximum": value.maximum})
+        except (DisplayError, OSError):
+            continue
+
+    if BACKLIGHT_SYSFS.is_dir():
+        for path in sorted(item for item in BACKLIGHT_SYSFS.iterdir() if item.is_dir()):
+            current = _read_int(path / "brightness")
+            maximum = _read_int(path / "max_brightness")
+            if current is None or maximum is None or maximum <= 0:
+                continue
+            devices.append({"id": f"backlight:{path.name}", "kind": "backlight",
+                            "device": path.name, "label": path.name,
+                            "percent": round(current * 100 / maximum), "maximum": maximum})
+    return devices
+
+
+def _emit_daemon_state(kind: str, devices: list[dict[str, str | int]], **extra) -> None:
+    percents = [int(device["percent"]) for device in devices]
+    print(json.dumps({"type": kind, "available": bool(devices), "devices": devices,
+                      "percent": round(sum(percents) / len(percents)) if percents else 0,
+                      **extra}), flush=True)
+
+
+def brightness_daemon() -> int:
+    """Serve cached brightness devices over a line-oriented JSON stdin/stdout API."""
+    devices = discover_devices()
+    monitors: dict[str, DDCMonitor] = {}
+    usable_devices = []
+    for device in devices:
+        if device["kind"] != "ddc":
+            usable_devices.append(device)
+            continue
+        try:
+            monitor = DDCMonitor(int(device["device"]))
+            monitor.__enter__()
+            monitors[str(device["id"])] = monitor
+            usable_devices.append(device)
+        except (DisplayError, OSError):
+            continue
+    devices = usable_devices
+    _emit_daemon_state("devices", devices)
+    for line in sys.stdin:
+        try:
+            request = json.loads(line)
+            operation = request.get("op")
+            if operation == "rescan":
+                for monitor in monitors.values():
+                    monitor.close()
+                monitors.clear()
+                devices = discover_devices()
+                usable_devices = []
+                for device in devices:
+                    if device["kind"] != "ddc":
+                        usable_devices.append(device)
+                        continue
+                    try:
+                        monitor = DDCMonitor(int(device["device"]))
+                        monitor.__enter__()
+                        monitors[str(device["id"])] = monitor
+                        usable_devices.append(device)
+                    except (DisplayError, OSError):
+                        continue
+                devices = usable_devices
+                _emit_daemon_state("devices", devices)
+                continue
+            if operation not in {"set-all", "set-device"}:
+                raise ValueError("unknown brightness operation")
+            percent = int(request["percent"])
+            if not 0 <= percent <= 100:
+                raise ValueError("percentage must be between 0 and 100")
+            selected = devices if operation == "set-all" else [
+                device for device in devices if device["id"] == request.get("id")
+            ]
+            errors = []
+            for device in selected:
+                try:
+                    if device["kind"] == "ddc":
+                        monitor = monitors[str(device["id"])]
+                        monitor.set_vcp(round(int(device["maximum"]) * percent / 100))
+                    else:
+                        set_backlight_percent(str(device["device"]), percent)
+                    device["percent"] = percent
+                except (DisplayError, OSError, ValueError) as exc:
+                    errors.append(f"{device['label']}: {exc}")
+            _emit_daemon_state("done", devices, errors=errors)
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            _emit_daemon_state("error", devices, error=str(exc))
+    for monitor in monitors.values():
+        monitor.close()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="frankly-display",
@@ -385,6 +551,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("buses", help="list available I2C buses")
     subparsers.add_parser("backlights", help="list laptop/internal backlight devices")
+
+    subparsers.add_parser("auto-get", help="detect and read display brightness")
+    auto_set_parser = subparsers.add_parser("auto-set", help="detect and set display brightness")
+    auto_set_parser.add_argument("percent", type=int, help="brightness percentage, 0-100")
+    subparsers.add_parser("serve", help="run the persistent brightness controller")
 
     get_parser = subparsers.add_parser("get", help="read an external monitor VCP value")
     get_parser.add_argument("--bus", type=int, required=True, help="I2C bus number, e.g. 7")
@@ -423,6 +594,15 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "backlights":
             return list_backlights()
+
+        if args.command == "auto-get":
+            return auto_get()
+
+        if args.command == "auto-set":
+            return auto_set(args.percent)
+
+        if args.command == "serve":
+            return brightness_daemon()
 
         if args.command == "backlight-get":
             current, maximum, actual = get_backlight(args.device)

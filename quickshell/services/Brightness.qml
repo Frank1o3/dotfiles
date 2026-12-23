@@ -2,95 +2,116 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services
 
-// Single source of truth for display brightness across bar, control center, and OSD.
-// Chains set -> read cleanly to avoid race conditions from concurrent brightnessctl calls.
+// One persistent controller caches all detected DDC displays and backlights.
 Singleton {
     id: root
 
-    property bool available: false
     property int percent: 0
-    property int _pendingPercent: -1
+    property var devices: []
+    readonly property bool available: devices.length > 0
     property bool _ready: false
+    property bool _inFlight: false
+    property int _queuedPercent: -1
+    property string _queuedDeviceId: ""
 
-    readonly property string icon: {
-        if (percent <= 25) return "󰃞";
-        if (percent <= 60) return "󰃟";
-        return "󰃠";
-    }
-
+    readonly property string script: `${Quickshell.env("HOME")}/.config/quickshell/scripts/frankly_display_v0.3.py`
+    readonly property string icon: percent <= 25 ? "󰃞" : percent <= 60 ? "󰃟" : "󰃠"
     signal brightnessChangedForOsd(int percent)
 
     IpcHandler {
         target: "brightness"
-        function up(): void { root.step(5); }
-        function down(): void { root.step(-5); }
+        function up(): void { root.setPercent(root.percent + 5); }
+        function down(): void { root.setPercent(root.percent - 5); }
         function set(val: int): void { root.setPercent(val); }
-        function refresh(): void { root.refresh(); }
+        function refresh(): void { root.rescan(); }
     }
 
-    function refresh() {
-        if (!getProc.running) getProc.running = true;
+    function rescan() {
+        if (daemon.running) daemon.write(JSON.stringify({ op: "rescan" }) + "\n");
     }
 
-    function setPercent(val) {
-        const clamped = Math.max(1, Math.min(100, Math.round(val)));
-        root.percent = clamped;
-        if (root._ready) root.brightnessChangedForOsd(clamped);
-
-        if (setProc.running) {
-            root._pendingPercent = clamped;
-            return;
-        }
-        setProc.targetValue = clamped;
-        setProc.running = true;
+    function setPercent(value) {
+        if (!root.available) return;
+        const next = Math.max(1, Math.min(100, Math.round(value)));
+        root.percent = next;
+        if (root._ready) root.brightnessChangedForOsd(next);
+        root._queuedPercent = next;
+        root._queuedDeviceId = "";
+        requestTimer.restart();
     }
 
-    function step(delta) {
-        setPercent(root.percent + delta);
+    function setDevice(deviceId, value) {
+        const next = Math.max(1, Math.min(100, Math.round(value)));
+        const copy = root.devices.map(device => device.id === deviceId
+            ? { ...device, percent: next } : device);
+        root.devices = copy;
+        root._queuedPercent = next;
+        root._queuedDeviceId = deviceId;
+        requestTimer.restart();
     }
 
-    Process {
-        id: getProc
-        command: ["brightnessctl", "-m"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const match = this.text.match(/^[^,\n]+,backlight,[^,\n]*,(\d+)%/m);
-                root.available = !!match;
-                if (match && !setProc.running && root._pendingPercent < 0) {
-                    const nextVal = Number(match[1]);
-                    if (root._ready && nextVal !== root.percent) {
-                        root.percent = nextVal;
-                        root.brightnessChangedForOsd(nextVal);
-                    } else {
-                        root.percent = nextVal;
-                    }
-                }
-                root._ready = true;
-            }
-        }
+    function sendQueued() {
+        if (root._inFlight || root._queuedPercent < 0 || !daemon.running) return;
+        const request = { op: root._queuedDeviceId ? "set-device" : "set-all",
+                          percent: root._queuedPercent };
+        if (root._queuedDeviceId) request.id = root._queuedDeviceId;
+        root._queuedPercent = -1;
+        root._queuedDeviceId = "";
+        root._inFlight = true;
+        daemon.write(JSON.stringify(request) + "\n");
     }
 
-    Process {
-        id: setProc
-        property int targetValue: 50
-        command: ["brightnessctl", "set", `${targetValue}%`]
-        onExited: {
-            if (root._pendingPercent >= 0) {
-                const next = root._pendingPercent;
-                root._pendingPercent = -1;
-                setProc.targetValue = next;
-                setProc.running = true;
-            }
-        }
-    }
-
-    // Light passive sync so external brightnessctl keybinds update bar & OSD.
     Timer {
-        interval: 10000
-        running: !GameMode.active && root.available
+        id: requestTimer
+        interval: 100
+        repeat: false
+        onTriggered: root.sendQueued()
+    }
+
+    Process {
+        id: daemon
+        command: ["python3", root.script, "serve"]
+        running: true
+        stdinEnabled: true
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: line => {
+                try {
+                    const result = JSON.parse(line);
+                    if (result.type === "devices" || result.type === "done") {
+                        const previousPercent = root.percent;
+                        root.devices = result.devices ?? [];
+                        root.percent = Number(result.percent ?? root.percent);
+                        if (result.type === "devices" && root._ready
+                                && !root._inFlight && root.percent !== previousPercent)
+                            root.brightnessChangedForOsd(root.percent);
+                    }
+                    if (result.type === "done" || result.type === "error") {
+                        root._inFlight = false;
+                        if (root._queuedPercent >= 0) root.sendQueued();
+                    }
+                    root._ready = true;
+                } catch (e) {}
+            }
+        }
+        onExited: {
+            root._inFlight = false;
+            running = true;
+        }
+    }
+
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { root.rescan(); }
+    }
+
+    // Catch DRM connector changes that do not produce a new Wayland screen.
+    Timer {
+        interval: 60000
+        running: true
         repeat: true
-        onTriggered: root.refresh()
+        onTriggered: root.rescan()
     }
 }

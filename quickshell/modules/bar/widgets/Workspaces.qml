@@ -94,7 +94,9 @@ RowLayout {
                 anchors.bottomMargin: -6
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Hyprland.dispatch("workspace " + ws.modelData.id)
+                // Hyprland 0.55 evaluates dispatch requests as Lua. Build a
+                // dispatcher expression instead of sending the legacy command.
+                onClicked: Hyprland.dispatch(`hl.dsp.focus({workspace = ${ws.modelData.id}})`)
             }
         }
     }

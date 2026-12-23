@@ -16,33 +16,17 @@ PanelWindow {
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: `quickshell:widget-${widgetKey}`
-    WlrLayershell.layer: UserSettings.layout(widgetKey, { layer: "top" }).layer === "under" ? WlrLayer.Bottom : WlrLayer.Top
+    WlrLayershell.layer: WlrLayer.Top
     anchors { top: true; right: true; bottom: true; left: true }
 
-    mask: Region {
-        item: UserSettings.layoutEditMode
-            ? widget
-            : (win.widgetKey === "launcher" ? launcherLoader.item : null)
-        Region { item: UserSettings.layoutEditMode ? editHint : null }
-    }
+    mask: Region { item: win.widgetKey === "launcher" ? launcherLoader.item : null }
 
     Item {
         id: widget
-        property var savedPosition: UserSettings.position(win.widgetKey, win.defaultX, win.defaultY)
-        x: savedPosition.x * Math.max(0, win.width - width)
-        y: savedPosition.y * Math.max(0, win.height - height)
-        width: content.implicitWidth + (UserSettings.layoutEditMode ? 18 : 0)
-        height: content.implicitHeight + (UserSettings.layoutEditMode ? 18 : 0)
-        scale: UserSettings.layout(win.widgetKey, { scale: 1 }).scale
-        transformOrigin: Item.TopLeft
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Appearance.cardRadius
-            color: UserSettings.layoutEditMode ? Colors.alpha(Colors.surface, 0.82) : "transparent"
-            border.width: UserSettings.layoutEditMode ? 1 : 0
-            border.color: Colors.accentOutline
-        }
+        x: win.defaultX * Math.max(0, win.width - width)
+        y: win.defaultY * Math.max(0, win.height - height)
+        width: content.implicitWidth
+        height: content.implicitHeight
 
         Item {
             anchors.centerIn: parent
@@ -57,55 +41,6 @@ PanelWindow {
             }
         }
 
-        MouseArea {
-            anchors.fill: parent
-            enabled: UserSettings.layoutEditMode
-            visible: UserSettings.layoutEditMode
-            cursorShape: UserSettings.layoutEditMode ? Qt.SizeAllCursor : Qt.ArrowCursor
-            drag.target: widget
-            onReleased: UserSettings.savePosition(win.widgetKey,
-                widget.x / Math.max(1, win.width - widget.width),
-                widget.y / Math.max(1, win.height - widget.height))
-        }
-
-        Rectangle {
-            z: 2
-            visible: UserSettings.layoutEditMode
-            width: 18; height: 18; radius: 5
-            anchors.right: parent.right; anchors.bottom: parent.bottom
-            color: Colors.accentColor
-            Text { anchors.centerIn: parent; text: "↘"; color: Colors.accentForeground; font.pixelSize: 12 }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.SizeFDiagCursor
-                property real initialScale: 1
-                property real initialX: 0
-                property real initialY: 0
-                onPressed: function(mouse) {
-                    initialScale = UserSettings.layout(win.widgetKey, { scale: 1 }).scale;
-                    initialX = mouse.x; initialY = mouse.y;
-                }
-                onPositionChanged: function(mouse) {
-                    if (pressed) {
-                        const state = UserSettings.layout(win.widgetKey, { scale: 1, layer: "top" });
-                        state.scale = Math.max(0.65, Math.min(2, initialScale + ((mouse.x - initialX) + (mouse.y - initialY)) / 160));
-                        UserSettings.setLayout(win.widgetKey, state);
-                    }
-                }
-            }
-        }
-    }
-
-    Text {
-        id: editHint
-        visible: UserSettings.layoutEditMode && win.widgetKey === "clock"
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 14
-        text: "EDIT LAYOUT  ·  drag to move  ·  use corner to resize"
-        color: Colors.foreground
-        font.family: Appearance.monoFont
-        font.pixelSize: Appearance.fontSizeSmall
     }
 
     Component {

@@ -14,7 +14,6 @@ Scope {
     property bool shown: false
     property bool mapped: false
     readonly property bool physicalMode: UserSettings.launcherMode === "physical"
-    readonly property real menuScale: UserSettings.layout("appLauncher", { scale: 1, layer: "top" }).scale
     property var apps: []
     property var recents: []
     property var filteredApps: []
@@ -200,9 +199,9 @@ Scope {
         visible: root.mapped
         color: "transparent"
         WlrLayershell.namespace: "quickshell:launcher"
-        WlrLayershell.layer: UserSettings.layout("appLauncher", { layer: "top" }).layer === "under" ? WlrLayer.Bottom : WlrLayer.Top
+        WlrLayershell.layer: WlrLayer.Top
         implicitWidth: root.physicalMode
-            ? Math.min(520, Math.max(280, (win.screen?.width ?? 1280) * 0.4)) * root.menuScale
+            ? Math.min(520, Math.max(280, (win.screen?.width ?? 1280) * 0.4))
             : (win.screen?.width ?? 1280)
         implicitHeight: win.screen?.height ?? 800
         exclusiveZone: root.shown && root.physicalMode ? width : 0
@@ -220,15 +219,6 @@ Scope {
             onCleared: root.close()
         }
 
-        // Dim scrim in floating widget mode
-        Rectangle {
-            anchors.fill: parent
-            visible: !root.physicalMode
-            color: Colors.scrim
-            opacity: root.shown ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Appearance.easingStandard } }
-        }
-
         MouseArea {
             anchors.fill: parent
             onClicked: root.close()
@@ -240,12 +230,12 @@ Scope {
                     right: root.physicalMode ? parent.right : undefined
                     top: root.physicalMode ? parent.top : undefined
                     bottom: root.physicalMode ? parent.bottom : undefined
-                    centerIn: root.physicalMode ? undefined : parent
-                    margins: 0
+                    horizontalCenter: root.physicalMode ? undefined : parent.horizontalCenter
+                    bottomMargin: root.physicalMode ? 0 : 84
                 }
 
-                width: root.physicalMode ? parent.width : Math.min(740, win.width - 48) * root.menuScale
-                height: root.physicalMode ? parent.height : Math.min(640, win.height - 64) * root.menuScale
+                width: root.physicalMode ? parent.width : Math.min(640, win.width - 48)
+                height: root.physicalMode ? parent.height : Math.min(contentColumn.implicitHeight + 40, win.height - 100)
 
                 cardRadius: root.physicalMode ? 0 : Appearance.radiusLarge + 2
                 surfaceOpacity: root.physicalMode ? 0.96 : Appearance.panelOpacity
@@ -255,10 +245,10 @@ Scope {
                 borderColor: Colors.outlineStrong
 
                 opacity: root.shown ? 1 : 0
-                scale: root.physicalMode ? 1 : (root.shown ? 1 : 0.95)
+                scale: root.shown ? 1 : 0.97
                 transform: Translate {
                     x: root.physicalMode ? (root.shown ? 0 : -28) : 0
-                    y: root.physicalMode ? 0 : (root.shown ? 0 : -8)
+                    y: root.physicalMode ? 0 : (root.shown ? 0 : 38)
                     Behavior on x { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
                     Behavior on y { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
                 }
@@ -268,6 +258,7 @@ Scope {
                 MouseArea { anchors.fill: parent }
 
                 ColumnLayout {
+                    id: contentColumn
                     anchors.fill: parent
                     anchors.margins: 20
                     spacing: 12
@@ -294,7 +285,9 @@ Scope {
                     ListView {
                         id: listView
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        Layout.fillHeight: root.physicalMode
+                        Layout.preferredHeight: root.physicalMode
+                            ? -1 : Math.max(56, Math.min(filteredApps.length, 6) * 64)
                         clip: true
                         spacing: 4
                         currentIndex: filteredApps.length > 0 ? 0 : -1
@@ -444,29 +437,6 @@ Scope {
                     color: Colors.outline
                 }
 
-                Rectangle {
-                    z: 20
-                    visible: UserSettings.layoutEditMode
-                    width: 20; height: 20; radius: 6
-                    anchors.right: parent.right; anchors.bottom: parent.bottom
-                    color: Colors.accentColor
-                    Text { anchors.centerIn: parent; text: "↘"; color: Colors.accentForeground; font.pixelSize: 12 }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.SizeFDiagCursor
-                        property real startScale: 1
-                        property real startX: 0
-                        property real startY: 0
-                        onPressed: function(mouse) { startScale = root.menuScale; startX = mouse.x; startY = mouse.y; }
-                        onPositionChanged: function(mouse) {
-                            if (pressed) {
-                                const state = UserSettings.layout("appLauncher", { scale: 1, layer: "top" });
-                                state.scale = Math.max(0.65, Math.min(1.5, startScale + ((mouse.x - startX) + (mouse.y - startY)) / 220));
-                                UserSettings.setLayout("appLauncher", state);
-                            }
-                        }
-                    }
-                }
             }
         }
     }

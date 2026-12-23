@@ -45,10 +45,11 @@ RowLayout {
 
     readonly property string pageTitle: page === "notifications" ? "Notifications"
         : page === "audio" ? "Audio & Media"
+        : page === "displays" ? "Displays"
         : page === "wifi" ? "Wi-Fi"
         : page === "bluetooth" ? "Bluetooth"
         : page === "system" ? "System Monitor"
-        : page === "settings" ? "Settings" : "Control Center"
+        : page === "settings" ? "Settings" : "Dashboard"
 
     readonly property string pageSubtitle: {
         if (page === "home") return Qt.formatDateTime(sysClock.date, "dddd, MMM d · hh:mm AP");
@@ -64,6 +65,7 @@ RowLayout {
         { key: "home", title: "Home", icon: "󰋜" },
         { key: "notifications", title: "Alerts", icon: "󰂚", badge: Notifications.count },
         { key: "audio", title: "Audio", icon: "󰕾" },
+        { key: "displays", title: "Displays", icon: "󰍹" },
         { key: "wifi", title: "Wi-Fi", icon: "󰖩" },
         { key: "bluetooth", title: "Bluetooth", icon: "󰂯" },
         { key: "system", title: "System", icon: "󰍛" },
@@ -114,7 +116,7 @@ RowLayout {
                         font.letterSpacing: 1.1
                     }
                     Text {
-                        text: "Control center"
+                        text: "Dashboard"
                         color: Colors.foregroundColor
                         font.family: Appearance.fontFamily
                         font.pixelSize: Appearance.fontSizeSmall + 1
@@ -366,6 +368,7 @@ RowLayout {
             anchors.bottom: parent.bottom
             sourceComponent: root.page === "notifications" ? notificationsPage
                 : root.page === "audio" ? audioPage
+                : root.page === "displays" ? displaysPage
                 : root.page === "wifi" ? wifiPage
                 : root.page === "bluetooth" ? bluetoothPage
                 : root.page === "system" ? systemPage
@@ -772,6 +775,7 @@ RowLayout {
 
     Component { id: notificationsPage; NotificationsPage {} }
     Component { id: audioPage; AudioPage {} }
+    Component { id: displaysPage; BrightnessPage {} }
     Component { id: wifiPage; WifiPage {} }
     Component { id: bluetoothPage; BluetoothPage {} }
     Component { id: systemPage; SystemPage {} }
