@@ -12,7 +12,9 @@ end
 set -gx VISUAL $EDITOR
 
 fish_add_path --global $HOME/.local/bin $HOME/.cargo/bin
-fish_add_path --global --append $HOME/.local/share/nvim/mason/bin
+fish_add_path --global --append $HOME/.local/share/nvim/mason/bin $HOME/.local/share/npm/bin
+# Keep npm global packages in the user's home so installs do not need sudo.
+set -gx npm_config_prefix $HOME/.local/share/npm
 
 if type -q bat
     set -gx MANPAGER "sh -c 'col -bx | bat -l man -p'"
