@@ -147,23 +147,40 @@ Scope {
 
     function highlight(name, query) {
         if (!query) return escapeHtml(name);
-        const normalizedName = normalize(name);
+        let normalizedName = "";
+        const sourceRanges = [];
+        for (let i = 0; i < name.length;) {
+            const codePoint = name.codePointAt(i);
+            const source = String.fromCodePoint(codePoint);
+            const start = i;
+            i += source.length;
+            const normalized = normalize(source);
+            normalizedName += normalized;
+            for (let j = 0; j < normalized.length; j++)
+                sourceRanges.push({ start, end: i });
+        }
         const normalizedQuery = normalize(query);
+        if (!normalizedQuery) return escapeHtml(name);
         const idx = normalizedName.indexOf(normalizedQuery);
         if (idx !== -1) {
-            return escapeHtml(name.substring(0, idx))
+            const sourceStart = sourceRanges[idx].start;
+            const sourceEnd = sourceRanges[idx + normalizedQuery.length - 1].end;
+            return escapeHtml(name.substring(0, sourceStart))
                 + `<b><font color="${Colors.accentColor}">`
-                + escapeHtml(name.substring(idx, idx + query.length))
+                + escapeHtml(name.substring(sourceStart, sourceEnd))
                 + "</font></b>"
-                + escapeHtml(name.substring(idx + query.length));
+                + escapeHtml(name.substring(sourceEnd));
         }
         let result = "", queryIndex = 0;
-        for (let i = 0; i < name.length; i++) {
-            if (queryIndex < normalizedQuery.length && normalize(name[i]) === normalizedQuery[queryIndex]) {
-                result += `<b><font color="${Colors.accentColor}">${escapeHtml(name[i])}</font></b>`;
+        for (let i = 0; i < name.length;) {
+            const source = String.fromCodePoint(name.codePointAt(i));
+            i += source.length;
+            const normalized = normalize(source);
+            if (normalized && queryIndex < normalizedQuery.length && normalized === normalizedQuery[queryIndex]) {
+                result += `<b><font color="${Colors.accentColor}">${escapeHtml(source)}</font></b>`;
                 queryIndex++;
             } else {
-                result += escapeHtml(name[i]);
+                result += escapeHtml(source);
             }
         }
         return result;
