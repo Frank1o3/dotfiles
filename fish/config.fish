@@ -26,6 +26,6 @@ if not status is-interactive
 end
 
 set -g __veyra_fish_config_dir (dirname -- (realpath -- (status --current-filename)))
-for __veyra_module in 10-theme 20-integrations 30-listing 40-shortcuts 50-utilities 60-path-actions 70-keybindings
+for __veyra_module in 10-theme 20-integrations 30-listing 40-shortcuts 50-utilities 70-keybindings
     source "$__veyra_fish_config_dir/modules/$__veyra_module.fish"
 end

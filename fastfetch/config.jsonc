@@ -8,27 +8,106 @@
     }
   },
   "display": {
-    "separator": "  "
+    "separator": " ",
+    "key": {
+      "width": 10
+    },
+    "color": {
+      "title": "magenta",
+      "output": "white"
+    }
   },
   "modules": [
     "title",
-    { "type": "custom", "format": "────────────────────────────", "outputColor": "blue" },
-    { "type": "os", "key": "OS", "keyColor": "blue" },
-    { "type": "host", "key": "Host", "keyColor": "blue" },
-    { "type": "kernel", "key": "Kernel", "keyColor": "blue" },
-    { "type": "uptime", "key": "Uptime", "keyColor": "blue" },
-    { "type": "packages", "key": "Packages", "keyColor": "blue" },
-    { "type": "shell", "key": "Shell", "keyColor": "blue" },
-    { "type": "wm", "key": "WM", "keyColor": "blue" },
-    { "type": "display", "key": "Display", "keyColor": "blue" },
-    { "type": "terminal", "key": "Terminal", "keyColor": "blue" },
-    { "type": "custom", "format": "Hardware", "outputColor": "blue" },
-    { "type": "cpu", "key": "CPU", "keyColor": "blue" },
-    { "type": "gpu", "key": "GPU", "keyColor": "blue" },
-    { "type": "memory", "key": "Memory", "keyColor": "blue" },
-    { "type": "swap", "key": "Swap", "keyColor": "blue" },
-    { "type": "disk", "key": "Disk", "keyColor": "blue" },
+    {
+      "type": "custom",
+      "format": "── SYSTEM ─────────────────",
+      "outputColor": "cyan"
+    },
+    {
+      "type": "os",
+      "key": "OS",
+      "keyColor": "blue"
+    },
+    {
+      "type": "host",
+      "key": "Host",
+      "keyColor": "blue"
+    },
+    {
+      "type": "kernel",
+      "key": "Kernel",
+      "keyColor": "blue"
+    },
+    {
+      "type": "uptime",
+      "key": "Uptime",
+      "keyColor": "blue"
+    },
+    {
+      "type": "packages",
+      "key": "Packages",
+      "keyColor": "blue"
+    },
+    {
+      "type": "custom",
+      "format": "── SESSION ────────────────",
+      "outputColor": "cyan"
+    },
+    {
+      "type": "shell",
+      "key": "Shell",
+      "keyColor": "magenta"
+    },
+    {
+      "type": "wm",
+      "key": "WM",
+      "keyColor": "magenta"
+    },
+    {
+      "type": "display",
+      "key": "Display",
+      "keyColor": "magenta"
+    },
+    {
+      "type": "terminal",
+      "key": "Terminal",
+      "keyColor": "magenta"
+    },
+    {
+      "type": "custom",
+      "format": "── HARDWARE ───────────────",
+      "outputColor": "cyan"
+    },
+    {
+      "type": "cpu",
+      "key": "CPU",
+      "keyColor": "green"
+    },
+    {
+      "type": "gpu",
+      "key": "GPU",
+      "keyColor": "green"
+    },
+    {
+      "type": "memory",
+      "key": "Memory",
+      "keyColor": "green"
+    },
+    {
+      "type": "swap",
+      "key": "Swap",
+      "keyColor": "green"
+    },
+    {
+      "type": "disk",
+      "key": "Disk",
+      "keyColor": "green"
+    },
     "break",
-    { "type": "colors", "symbol": "circle" }
+    {
+      "type": "colors",
+      "symbol": "circle"
+    }
   ]
 }

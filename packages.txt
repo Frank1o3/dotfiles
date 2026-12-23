@@ -91,6 +91,7 @@ aur/wallust-git
 unzip
 nodejs
 npm
+direnv
 python
 rsync
 cava

@@ -58,3 +58,9 @@ else
     end
 end
 
+# Load project-local environment changes on directory changes. Each .envrc is
+# explicitly approved once by direnv before it can run.
+if type -q direnv
+    direnv hook fish | source
+end
+

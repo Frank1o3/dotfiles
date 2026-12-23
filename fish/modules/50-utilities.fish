@@ -48,7 +48,7 @@ function venv --description 'Activate Python virtual environment in .venv or ven
     end
 end
 
-function path --description 'Print each PATH entry on a separate line'
+function pathlist --description 'Print each PATH entry on a separate line'
     string join \n $PATH
 end
 
@@ -125,15 +125,15 @@ function fhelp --description 'Show Veyra shell shortcuts'
     echo '  Ctrl+R          fuzzy history (fzf)       Ctrl+T     insert file   Alt+C  cd to dir'
     echo '  Alt+E           edit command line in $EDITOR'
     echo 'Commands & Functions'
-    echo '  cls    hclear    hclear-session    mkcd DIR    venv    path'
+    echo '  cls    hclear    hclear-session    mkcd DIR    venv    pathlist'
     echo '  fif [QUERY]    fuzzy search in files with preview and jump to $EDITOR'
     echo '  clip [FILE]    copy stdin or file to clipboard (Wayland)'
     echo '  extract FILE   extract any archive (.tar.*, .zip, .7z, .zst, etc.)'
     echo '  p / psyu / pin / prem / pss         paru / pacman package shortcuts'
     echo '  gs / ga / gc / gp / gpl / gd / gb   git shortcuts'
     echo '  l ll la lla    lg llg lag llag      lt lta ltg ltag   (g = apply .gitignore)'
-    echo 'Enter on a lone path: directory -> cd; Python -> run and activate nearest project venv'
-    echo '  executable file -> run; non-executable .sh -> explain chmod; other text -> bat or editor'
+    echo 'Use normal commands and Enter; use cd/z to change directories and ./script.sh to run local scripts'
+    echo 'direnv loads approved project .envrc files automatically when you enter a directory'
     echo '  fish-cheatsheet  print the full shortcut reference'
 end
 

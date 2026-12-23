@@ -22,6 +22,8 @@ shell than a utility panel.
 - Launcher, notification surface, power menu, and control center
 - Modular setup for status widgets, keybinds, layouts, animations,
   and rules
+- Standard Fish command handling with direnv support for approved project
+  environments
 - A small collection of custom scripts for wallpaper, audio,
   gaming, and desktop actions
 

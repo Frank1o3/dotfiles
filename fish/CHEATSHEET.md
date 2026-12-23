@@ -19,11 +19,8 @@ Arguments after a shortcut are passed to the underlying tool.
 | `mkcd DIR` | Create and enter a directory |
 | `up [N]` | Go up N directories (default 1) |
 | `cls` | Clear screen and scrollback |
-| Type a directory path and press Enter | Change to that directory directly |
-| Type a `.py` path and press Enter | Run it with the nearest project venv, activating that venv in this shell |
-| Type an executable path and press Enter | Run it |
-| Type a non-executable `.sh` path and press Enter | Show a `chmod +x` instruction without changing permissions |
-| Type another text file path and press Enter | View it with `bat`, or open it in the editor |
+| `cd DIR` / `z QUERY` | Change directories explicitly or jump with zoxide |
+| `./script.sh` | Run a local executable script explicitly |
 
 `eza` is used when installed; otherwise listing shortcuts use `ls`, and tree
 shortcuts use `tree` when available.
@@ -70,4 +67,24 @@ shortcuts use `tree` when available.
 Other interactive features: `Ctrl+R` searches history, `Ctrl+T` inserts a
 fuzzy-selected file, and `Alt+C` changes to a fuzzy-selected directory when
 `fzf` is installed. When `zoxide` is installed, its `z QUERY` command provides
-fuzzy directory jumping.
+fuzzy directory jumping. Enter runs the command as typed; local scripts need
+`./` (or an installed command on `PATH`).
+
+## Project environments
+
+`direnv` is hooked into Fish. Once a project has an approved `.envrc`, its
+environment is loaded when you enter the project and unloaded when you leave.
+The file is approved with `direnv allow` before it can execute. For a project
+with a Python virtual environment and a `.env` file, use:
+
+```bash
+if [ -f .venv/bin/activate ]; then
+    source .venv/bin/activate
+elif [ -f venv/bin/activate ]; then
+    source venv/bin/activate
+fi
+dotenv_if_exists .env
+```
+
+Save this as `.envrc`, then run `direnv allow` once from the project. Fish's
+`venv` command remains available for manual activation.
