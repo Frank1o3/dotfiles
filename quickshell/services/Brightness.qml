@@ -32,6 +32,9 @@ Singleton {
         if (daemon.running) daemon.write(JSON.stringify({ op: "rescan" }) + "\n");
     }
 
+    function refresh() { rescan(); }
+    function step(delta) { setPercent(root.percent + delta); }
+
     function setPercent(value) {
         if (!root.available) return;
         const next = Math.max(1, Math.min(100, Math.round(value)));
