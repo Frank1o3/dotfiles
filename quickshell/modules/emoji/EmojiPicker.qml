@@ -12,8 +12,17 @@ Scope {
     id: root
 
     property bool open: false
+    property bool mapped: false
     property string query: ""
     property string category: "All"
+
+    onMappedChanged: OverlayState.emojiPickerMapped = mapped
+
+    Connections {
+        target: OverlayState
+        function onEmojiToggleRequested() { root.toggle(); }
+        function onEmojiCloseRequested() { root.hide(); }
+    }
 
     readonly property var categories: ["All", "Faces", "People", "Animals", "Food", "Travel", "Activities", "Symbols"]
     readonly property var emojis: [
@@ -59,43 +68,53 @@ Scope {
         { char: "💯", name: "hundred points", category: "Symbols" }, { char: "💡", name: "idea light bulb", category: "Symbols" }
     ]
     readonly property var filteredEmojis: emojis.filter(item => {
-        const matchesCategory = category === "All" || item.category === category
-        const term = query.trim().toLowerCase()
-        return matchesCategory && (!term || item.name.includes(term) || item.char.includes(term))
+        const matchesCategory = category === "All" || item.category === category;
+        const term = query.trim().toLowerCase();
+        return matchesCategory && (!term || item.name.includes(term) || item.char.includes(term));
     })
 
     function show() {
-        category = "All"
-        query = ""
-        open = true
-        Qt.callLater(() => searchField.forceActiveFocus())
+        closeTimer.stop();
+        category = "All";
+        query = "";
+        mapped = true;
+        open = true;
+        Qt.callLater(() => searchField.forceActiveFocus());
     }
 
     function hide() {
-        open = false
+        open = false;
+        closeTimer.restart();
     }
 
     function toggle() {
-        open ? hide() : show()
+        open ? hide() : show();
+    }
+
+    Timer {
+        id: closeTimer
+        interval: Math.max(1, Appearance.animNormal)
+        onTriggered: root.mapped = false
     }
 
     function copyEmoji(item) {
-        if (!item)
-            return
-        Quickshell.execDetached(["sh", "-c", "printf %s \"$1\" | wl-copy", "emoji-copy", item.char])
-        hide()
+        if (!item) return;
+        Quickshell.execDetached(["sh", "-c", "printf %s \"$1\" | wl-copy", "emoji-copy", item.char]);
+        hide();
     }
 
     IpcHandler {
         target: "emoji"
-        function toggle(): void { root.toggle() }
-        function open(): void { root.show() }
-        function close(): void { root.hide() }
+        function toggle(): void { OverlayState.toggleEmoji(); }
+        function open(): void { if (!root.open) OverlayState.toggleEmoji(); }
+        function close(): void { root.hide(); }
     }
 
     PanelWindow {
         id: win
-        visible: root.open
+        readonly property string focusedName: Hyprland.focusedMonitor?.name ?? ""
+        screen: Quickshell.screens.find(s => s.name === focusedName) ?? Quickshell.screens[0]
+        visible: root.mapped
         color: "transparent"
         exclusiveZone: 0
         WlrLayershell.namespace: "quickshell:emoji"
@@ -110,9 +129,9 @@ Scope {
 
         Rectangle {
             anchors.fill: parent
-            color: "#99070a12"
+            color: Colors.scrim
             opacity: root.open ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Appearance.easingStandard } }
             MouseArea { anchors.fill: parent; onClicked: root.hide() }
         }
 
@@ -120,16 +139,18 @@ Scope {
             id: card
             anchors.centerIn: parent
             width: Math.min(620, parent.width - 32)
-            height: Math.min(590, parent.height - 48)
-            cardRadius: Appearance.radiusLarge + 4
+            height: Math.min(580, parent.height - 48)
+            cardRadius: Appearance.radiusXLarge
             surfaceOpacity: Appearance.panelOpacity
             borderColor: Colors.outlineStrong
             shadowRadius: Appearance.shadowRadiusLarge
             shadowOffset: Appearance.shadowOffsetLarge
             opacity: root.open ? 1 : 0
-            scale: root.open ? 1 : 0.96
-            Behavior on opacity { NumberAnimation { duration: Appearance.animNormal; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: Appearance.animNormal; easing.type: Easing.OutCubic } }
+            scale: root.open ? 1 : 0.94
+            Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Appearance.easingStandard } }
+            Behavior on scale { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
+
+            MouseArea { anchors.fill: parent }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -140,69 +161,56 @@ Scope {
                     Layout.fillWidth: true
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 3
-                        Text { text: "Emoji"; color: Colors.textMain; font.family: Appearance.fontFamily; font.pixelSize: 21; font.weight: Font.DemiBold }
+                        spacing: 2
+                        Text { text: "Emoji"; color: Colors.textMain; font.family: Appearance.fontFamily; font.pixelSize: Appearance.fontSizeTitle; font.weight: Font.Bold }
                         Text { text: "Choose one to copy to your clipboard"; color: Colors.textMuted; font.family: Appearance.fontFamily; font.pixelSize: Appearance.fontSizeSmall }
                     }
-                    Text {
-                        text: "ESC"
-                        color: Colors.textDim
-                        font.family: Appearance.monoFont
-                        font.pixelSize: 10
-                        Rectangle { anchors.fill: parent; anchors.margins: -7; color: Colors.surfaceSubtle; border.color: Colors.outline; border.width: 1; radius: 6; z: -1 }
-                    }
+                    GlassButton { text: "Esc"; onClicked: root.hide() }
                 }
 
-                TextField {
+                GlassSearchField {
                     id: searchField
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
                     placeholderText: "Search emoji…"
                     text: root.query
                     onTextChanged: root.query = text
-                    color: Colors.textMain
-                    placeholderTextColor: Colors.textDim
-                    font.family: Appearance.fontFamily
-                    font.pixelSize: Appearance.fontSize
-                    selectByMouse: true
-                    background: Rectangle {
-                        radius: Appearance.radiusMedium
-                        color: Colors.surfaceSubtle
-                        border.width: searchField.activeFocus ? 1 : 0
-                        border.color: Colors.accentOutline
-                    }
                     Keys.onEscapePressed: root.hide()
                     Keys.onReturnPressed: if (root.filteredEmojis.length > 0) root.copyEmoji(root.filteredEmojis[0])
                 }
 
                 Flickable {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 32
                     contentWidth: categoryRow.width
                     contentHeight: categoryRow.height
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     Row {
                         id: categoryRow
-                        spacing: 7
+                        spacing: 6
                         Repeater {
                             model: root.categories
                             delegate: Rectangle {
+                                id: catChip
                                 required property string modelData
                                 implicitWidth: categoryLabel.implicitWidth + 22
                                 implicitHeight: 30
                                 radius: 15
                                 color: root.category === modelData ? Colors.accentSurface : Colors.surfaceSubtle
-                                border.width: root.category === modelData ? 1 : 0
-                                border.color: Colors.accentOutline
+                                border.width: 1
+                                border.color: root.category === modelData ? Colors.accentOutline : Colors.outline
+                                Behavior on color { ColorAnimation { duration: Appearance.animFast } }
                                 Text {
                                     id: categoryLabel
                                     anchors.centerIn: parent
-                                    text: modelData
-                                    color: root.category === modelData ? Colors.accentColor : Colors.textMuted
+                                    text: catChip.modelData
+                                    color: root.category === catChip.modelData ? Colors.accentColor : Colors.textMuted
                                     font.family: Appearance.fontFamily
                                     font.pixelSize: Appearance.fontSizeSmall
+                                    font.weight: root.category === catChip.modelData ? Font.DemiBold : Font.Medium
                                 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.category = modelData }
+                                StateLayer { anchors.fill: parent; radius: 15; onClicked: root.category = catChip.modelData }
                             }
                         }
                     }
@@ -218,27 +226,28 @@ Scope {
                     model: root.filteredEmojis
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     delegate: Rectangle {
+                        id: emojiCell
                         required property var modelData
-                        width: 58
-                        height: 58
-                        radius: Appearance.radiusMedium
-                        color: emojiMouse.containsMouse ? Colors.surfaceHover : "transparent"
-                        border.width: emojiMouse.containsMouse ? 1 : 0
+                        width: 58; height: 58
+                        radius: Appearance.cardRadius
+                        color: emojiState.hovered ? Colors.surfaceHover : "transparent"
+                        border.width: emojiState.hovered ? 1 : 0
                         border.color: Colors.outline
-                        ToolTip.visible: emojiMouse.containsMouse
-                        ToolTip.text: modelData.name
+                        scale: emojiState.pressed ? 0.88 : (emojiState.hovered ? 1.08 : 1)
+                        Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingPop } }
+                        ToolTip.visible: emojiState.hovered
+                        ToolTip.text: emojiCell.modelData.name
                         Text {
                             anchors.centerIn: parent
-                            text: modelData.char
+                            text: emojiCell.modelData.char
                             font.family: Appearance.emojiFont
-                            font.pixelSize: 30
+                            font.pixelSize: 29
                         }
-                        MouseArea {
-                            id: emojiMouse
+                        StateLayer {
+                            id: emojiState
                             anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.copyEmoji(modelData)
+                            radius: parent.radius
+                            onClicked: root.copyEmoji(emojiCell.modelData)
                         }
                     }
                     Text {
@@ -252,7 +261,5 @@ Scope {
                 }
             }
         }
-
-        Shortcut { sequences: ["Escape"]; onActivated: root.hide() }
     }
 }

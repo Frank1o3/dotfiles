@@ -38,8 +38,8 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent
-            radius: 12
-            color: UserSettings.layoutEditMode ? Qt.rgba(0.08, 0.07, 0.14, 0.76) : "transparent"
+            radius: Appearance.cardRadius
+            color: UserSettings.layoutEditMode ? Colors.alpha(Colors.surface, 0.82) : "transparent"
             border.width: UserSettings.layoutEditMode ? 1 : 0
             border.color: Colors.accentOutline
         }
@@ -74,7 +74,7 @@ PanelWindow {
             width: 18; height: 18; radius: 5
             anchors.right: parent.right; anchors.bottom: parent.bottom
             color: Colors.accentColor
-            Text { anchors.centerIn: parent; text: "↘"; color: Colors.background; font.pixelSize: 12 }
+            Text { anchors.centerIn: parent; text: "↘"; color: Colors.accentForeground; font.pixelSize: 12 }
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.SizeFDiagCursor
@@ -112,29 +112,20 @@ PanelWindow {
         id: clockWidget
         Column {
             spacing: 0
+            SystemClock { id: hudClock; precision: SystemClock.Minutes }
             Text {
-                id: clockText
-                text: Qt.formatTime(new Date(), "hh:mm")
-                color: "#e9e8f3"
+                text: Qt.formatDateTime(hudClock.date, "hh:mm")
+                color: Colors.foregroundColor
                 font.family: Appearance.fontFamily
                 font.pixelSize: 52
                 font.weight: Font.Light
-                Timer {
-                    interval: 1000; running: true; repeat: true
-                    onTriggered: clockText.text = Qt.formatTime(new Date(), "hh:mm")
-                }
             }
             Text {
-                id: dateText
-                text: Qt.formatDate(new Date(), "ddd, MMM dd").toUpperCase()
-                color: "#c4c2d1"
+                text: Qt.formatDateTime(hudClock.date, "ddd, MMM dd").toUpperCase()
+                color: Colors.textMuted
                 font.family: Appearance.monoFont
                 font.pixelSize: 11
                 font.letterSpacing: 4
-                Timer {
-                    interval: 60000; running: true; repeat: true
-                    onTriggered: dateText.text = Qt.formatDate(new Date(), "ddd, MMM dd").toUpperCase()
-                }
             }
         }
     }
@@ -152,19 +143,25 @@ PanelWindow {
                 delegate: Row {
                     required property var modelData
                     spacing: 12
-                    Text { text: modelData.icon; color: "#deddeb"; font.family: Appearance.iconFont; font.pixelSize: 20; anchors.verticalCenter: parent.verticalCenter }
+                    Text { text: modelData.icon; color: Colors.foregroundColor; font.family: Appearance.iconFont; font.pixelSize: 20; anchors.verticalCenter: parent.verticalCenter }
                     Column {
                         width: 136
                         spacing: 3
                         Row {
                             width: parent.width
-                            Text { text: modelData.label; color: "#e3e1ec"; font.family: Appearance.monoFont; font.pixelSize: 10; font.letterSpacing: 2 }
+                            Text { text: modelData.label; color: Colors.foregroundColor; font.family: Appearance.monoFont; font.pixelSize: 10; font.letterSpacing: 2 }
                             Item { width: parent.width - 100; height: 1 }
-                            Text { text: modelData.value; color: "#e3e1ec"; font.family: Appearance.monoFont; font.pixelSize: 10 }
+                            Text { text: modelData.value; color: Colors.textMuted; font.family: Appearance.monoFont; font.pixelSize: 10 }
                         }
                         Rectangle {
-                            width: parent.width; height: 2; color: "#434352"
-                            Rectangle { width: parent.width * Math.min(100, parseInt(modelData.value) || 0) / 100; height: parent.height; color: Colors.accentColor }
+                            width: parent.width; height: 3; radius: 1.5; color: Colors.surfaceRaised
+                            Rectangle {
+                                width: parent.width * Math.min(100, parseInt(modelData.value) || 0) / 100
+                                height: parent.height
+                                radius: 1.5
+                                color: Colors.accentColor
+                                Behavior on width { NumberAnimation { duration: Appearance.animSlow; easing.type: Appearance.easingEmphasized } }
+                            }
                         }
                     }
                 }
@@ -178,7 +175,7 @@ PanelWindow {
             spacing: 4
             Repeater {
                 model: [
-                    { icon: "󰣇", command: ["qs", "ipc", "call", "launcher", "toggle"] },
+                    { icon: "󰣇", action: "launcher" },
                     { icon: "", command: ["xdg-open", Quickshell.env("HOME")] },
                     { icon: "󰈹", command: ["firefox"] },
                     { icon: "󰆍", command: ["kitty"] },
@@ -188,10 +185,20 @@ PanelWindow {
                 delegate: Text {
                     required property var modelData
                     text: modelData.icon
-                    color: mouse.containsMouse ? Colors.accentColor : "#deddeb"
+                    color: mouse.containsMouse ? Colors.accentColor : Colors.foregroundColor
                     font.family: Appearance.iconFont
                     font.pixelSize: 23
-                    MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(modelData.command) }
+                    Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+                    MouseArea {
+                        id: mouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (modelData.action === "launcher") OverlayState.toggleLauncher();
+                            else Quickshell.execDetached(modelData.command);
+                        }
+                    }
                 }
             }
         }

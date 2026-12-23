@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pam
-import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
 import qs.config
 import qs.config.components
@@ -16,20 +15,19 @@ Scope {
 
     property string errorMessage: ""
     readonly property string currentUser: Quickshell.env("USER") || "user"
-    readonly property MprisPlayer activePlayer: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
     readonly property UPowerDevice bat: UPower.displayDevice
+
+    signal authFailed()
+
+    Connections {
+        target: OverlayState
+        function onLockRequested() { sessionLock.locked = true; }
+    }
 
     IpcHandler {
         target: "lockscreen"
-
-        function lock(): void {
-            sessionLock.locked = true;
-        }
-
-        function unlock(): void {
-            sessionLock.unlock();
-        }
-
+        function lock(): void { sessionLock.locked = true; }
+        function unlock(): void { sessionLock.unlock(); }
         function toggle(): void {
             if (sessionLock.locked) sessionLock.unlock();
             else sessionLock.locked = true;
@@ -47,12 +45,14 @@ Scope {
                 sessionLock.unlock();
             } else {
                 root.errorMessage = "Incorrect password";
+                root.authFailed();
                 pam.start();
             }
         }
 
         onError: err => {
             root.errorMessage = PamError.toString(err);
+            root.authFailed();
             pam.start();
         }
     }
@@ -70,30 +70,34 @@ Scope {
         surface: WlSessionLockSurface {
             id: lockSurface
 
+            SystemClock {
+                id: sysClock
+                precision: SystemClock.Minutes
+                enabled: sessionLock.locked
+            }
+
             Rectangle {
                 anchors.fill: parent
-                color: "#0a0b12"
+                color: Colors.backgroundColor
 
-                // Optional blurred wallpaper background
                 Image {
                     anchors.fill: parent
                     source: Colors.wallpaper ? `file://${Colors.wallpaper}` : ""
                     fillMode: Image.PreserveAspectCrop
-                    opacity: 0.28
+                    opacity: 0.30
                     visible: Colors.wallpaper.length > 0
                 }
 
-                // Dark atmospheric gradient overlay
                 Rectangle {
                     anchors.fill: parent
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: Qt.rgba(0.04, 0.05, 0.08, 0.88) }
-                        GradientStop { position: 0.5; color: Qt.rgba(0.04, 0.05, 0.08, 0.94) }
-                        GradientStop { position: 1.0; color: Qt.rgba(0.02, 0.03, 0.05, 0.98) }
+                        GradientStop { position: 0.0; color: Colors.alpha(Colors.backgroundColor, 0.84) }
+                        GradientStop { position: 0.5; color: Colors.alpha(Colors.backgroundColor, 0.90) }
+                        GradientStop { position: 1.0; color: Colors.alpha(Colors.backgroundColor, 0.96) }
                     }
                 }
 
-                // Top Status Bar: Battery & Power Info
+                // Top Status Bar
                 RowLayout {
                     anchors.top: parent.top
                     anchors.left: parent.left
@@ -101,100 +105,104 @@ Scope {
                     anchors.margins: 28
                     spacing: 12
 
-                    // System name / lock tag
                     Row {
                         spacing: 8
                         Rectangle {
-                            width: 24; height: 24; radius: 12
-                            color: Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.20)
-                            Text { anchors.centerIn: parent; text: "󰌾"; color: Colors.color(4); font.family: Appearance.iconFont; font.pixelSize: 12 }
+                            width: 26; height: 26; radius: 13
+                            color: Colors.accentSurface
+                            border.width: 1
+                            border.color: Colors.accentOutline
+                            Text { anchors.centerIn: parent; text: "󰌾"; color: Colors.accentColor; font.family: Appearance.iconFont; font.pixelSize: 12 }
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "LOCKED SESSION"
-                            color: Colors.color(7)
+                            color: Colors.textMuted
                             font.family: Appearance.fontFamily
                             font.pixelSize: 10
-                            font.bold: true
+                            font.weight: Font.Bold
                             font.letterSpacing: 1.2
                         }
                     }
 
                     Item { Layout.fillWidth: true }
 
-                    // Laptop Battery widget (if present)
                     Row {
                         visible: root.bat?.isLaptopBattery ?? false
                         spacing: 6
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: (root.bat?.state === UPowerDeviceState.Charging) ? "󰂄" : "󰁹"
-                            color: (root.bat?.state === UPowerDeviceState.Charging) ? Colors.color(4) : Colors.foreground
+                            text: root.bat?.state === UPowerDeviceState.Charging ? "󰂄" : "󰁹"
+                            color: root.bat?.state === UPowerDeviceState.Charging ? Colors.accentColor : Colors.foregroundColor
                             font.family: Appearance.iconFont
                             font.pixelSize: 14
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: `${Math.round((root.bat?.percentage ?? 0) * 100)}%`
-                            color: Colors.foreground
+                            color: Colors.foregroundColor
                             font.family: Appearance.fontFamily
                             font.pixelSize: Appearance.fontSizeSmall
-                            font.bold: true
+                            font.weight: Font.Bold
                         }
                     }
                 }
 
-                // Center Clock, Date, Avatar & Authentication Box
+                // Center Clock, Login Card, and Active Media Pill
                 ColumnLayout {
                     anchors.centerIn: parent
-                    spacing: 20
+                    spacing: 22
                     width: Math.min(420, parent.width - 48)
 
-                    // Big Clock & Date
                     ColumnLayout {
                         Layout.alignment: Qt.AlignHCenter
                         spacing: 4
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: Qt.formatDateTime(new Date(), "hh:mm")
-                            color: Colors.foreground
+                            text: Qt.formatDateTime(sysClock.date, "hh:mm")
+                            color: Colors.foregroundColor
                             font.family: Appearance.fontFamily
-                            font.pixelSize: 76
+                            font.pixelSize: 78
                             font.weight: Font.Bold
-                            font.letterSpacing: -1
+                            font.letterSpacing: -1.5
                         }
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: Qt.formatDateTime(new Date(), "dddd, MMMM d")
-                            color: Colors.color(7)
+                            text: Qt.formatDateTime(sysClock.date, "dddd, MMMM d")
+                            color: Colors.textMuted
                             font.family: Appearance.fontFamily
                             font.pixelSize: Appearance.fontSizeLarge
                             font.weight: Font.Medium
                         }
-
-                        Timer {
-                            interval: 1000
-                            running: sessionLock.locked
-                            repeat: true
-                            onTriggered: {
-                                // Forces re-evaluation of date bindings every second
-                                parent.children[0].text = Qt.formatDateTime(new Date(), "hh:mm");
-                                parent.children[1].text = Qt.formatDateTime(new Date(), "dddd, MMMM d");
-                            }
-                        }
                     }
 
-                    Item { Layout.preferredHeight: 12 }
-
-                    // Glass Login Card
                     GlassCard {
+                        id: loginCard
                         Layout.fillWidth: true
-                        implicitHeight: loginForm.implicitHeight + 40
-                        cardRadius: Appearance.radiusLarge
-                        surfaceOpacity: 0.88
-                        borderColor: root.errorMessage.length > 0 ? "#f38ba8" : Qt.rgba(1, 1, 1, 0.16)
+                        implicitHeight: loginForm.implicitHeight + 44
+                        cardRadius: Appearance.radiusXLarge
+                        surfaceOpacity: 0.90
+                        borderColor: root.errorMessage.length > 0 ? Colors.danger : Colors.outlineStrong
+                        shadowRadius: Appearance.shadowRadiusLarge
+                        shadowOffset: Appearance.shadowOffsetLarge
+
+                        transform: Translate { id: shakeOffset; x: 0 }
+
+                        Connections {
+                            target: root
+                            function onAuthFailed() { shakeAnim.restart(); }
+                        }
+
+                        SequentialAnimation {
+                            id: shakeAnim
+                            NumberAnimation { target: shakeOffset; property: "x"; to: -10; duration: 45 }
+                            NumberAnimation { target: shakeOffset; property: "x"; to: 10; duration: 55 }
+                            NumberAnimation { target: shakeOffset; property: "x"; to: -6; duration: 50 }
+                            NumberAnimation { target: shakeOffset; property: "x"; to: 6; duration: 45 }
+                            NumberAnimation { target: shakeOffset; property: "x"; to: 0; duration: 45 }
+                        }
 
                         ColumnLayout {
                             id: loginForm
@@ -202,36 +210,34 @@ Scope {
                             anchors.margins: 22
                             spacing: 14
 
-                            // User Pill
                             RowLayout {
                                 Layout.alignment: Qt.AlignHCenter
                                 spacing: 10
 
                                 Rectangle {
-                                    width: 38; height: 38; radius: 19
-                                    color: Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.22)
+                                    width: 40; height: 40; radius: 20
+                                    color: Colors.accentSurface
                                     border.width: 1
-                                    border.color: Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.45)
+                                    border.color: Colors.accentOutline
                                     Text {
                                         anchors.centerIn: parent
                                         text: root.currentUser.slice(0, 1).toUpperCase()
-                                        color: Colors.color(4)
+                                        color: Colors.accentColor
                                         font.family: Appearance.fontFamily
                                         font.pixelSize: 16
-                                        font.bold: true
+                                        font.weight: Font.Bold
                                     }
                                 }
 
                                 Text {
                                     text: root.currentUser
-                                    color: Colors.foreground
+                                    color: Colors.foregroundColor
                                     font.family: Appearance.fontFamily
                                     font.pixelSize: Appearance.fontSizeLarge
-                                    font.bold: true
+                                    font.weight: Font.DemiBold
                                 }
                             }
 
-                            // Password Input Field
                             TextField {
                                 id: passwordInput
                                 Layout.fillWidth: true
@@ -239,23 +245,24 @@ Scope {
                                 focus: sessionLock.locked
                                 verticalAlignment: TextInput.AlignVCenter
                                 leftPadding: 16
-                                rightPadding: 44
-                                color: Colors.foreground
+                                rightPadding: 48
+                                color: Colors.foregroundColor
                                 font.family: Appearance.fontFamily
                                 font.pixelSize: Appearance.fontSize + 1
                                 echoMode: TextInput.Password
                                 passwordCharacter: "●"
                                 placeholderText: "Enter password"
-                                placeholderTextColor: Qt.rgba(1, 1, 1, 0.40)
+                                placeholderTextColor: Colors.textDim
                                 clip: true
 
                                 background: Rectangle {
-                                    radius: 12
-                                    color: Qt.rgba(1, 1, 1, 0.07)
+                                    radius: Appearance.cardRadius
+                                    color: Colors.surfaceSubtle
                                     border.width: 1
                                     border.color: root.errorMessage.length > 0
-                                        ? "#f38ba8"
-                                        : (passwordInput.activeFocus ? Colors.color(4) : Qt.rgba(1, 1, 1, 0.12))
+                                        ? Colors.danger
+                                        : (passwordInput.activeFocus ? Colors.accentOutline : Colors.outline)
+                                    Behavior on border.color { ColorAnimation { duration: Appearance.animFast } }
                                 }
 
                                 onAccepted: {
@@ -266,54 +273,47 @@ Scope {
                                     }
                                 }
 
-                                // Unlock submit icon button inside field
                                 Rectangle {
                                     anchors.right: parent.right
-                                    anchors.rightMargin: 6
+                                    anchors.rightMargin: 7
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 34; height: 34; radius: 17
-                                    color: submitMouse.containsMouse ? Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.35) : Qt.rgba(1, 1, 1, 0.06)
-
+                                    color: Colors.accentColor
                                     Text {
                                         anchors.centerIn: parent
-                                        text: "➔"
-                                        color: Colors.foreground
-                                        font.pixelSize: 13
+                                        text: "󰁔"
+                                        color: Colors.accentForeground
+                                        font.family: Appearance.iconFont
+                                        font.pixelSize: 15
                                     }
-
-                                    MouseArea {
-                                        id: submitMouse
+                                    StateLayer {
                                         anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
+                                        radius: 17
+                                        stateColor: Colors.accentForeground
                                         onClicked: passwordInput.accepted()
                                     }
                                 }
                             }
 
-                            // Error Message
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
                                 visible: root.errorMessage.length > 0
                                 text: root.errorMessage
-                                color: "#f38ba8"
+                                color: Colors.danger
                                 font.family: Appearance.fontFamily
                                 font.pixelSize: Appearance.fontSizeSmall
-                                font.bold: true
+                                font.weight: Font.DemiBold
                             }
                         }
                     }
 
-                    // Active Media Player Pill (if audio is currently playing)
-                    Rectangle {
+                    // Active Media Pill backed by shared Media singleton
+                    PanelCard {
                         Layout.alignment: Qt.AlignHCenter
-                        visible: root.activePlayer !== null
+                        visible: Media.hasPlayer
                         width: Math.min(360, parent.width)
-                        height: 48
-                        radius: 24
-                        color: Qt.rgba(1, 1, 1, 0.045)
-                        border.width: 1
-                        border.color: Qt.rgba(1, 1, 1, 0.08)
+                        height: 52
+                        radius: 26
 
                         RowLayout {
                             anchors.fill: parent
@@ -322,9 +322,9 @@ Scope {
                             spacing: 10
 
                             Rectangle {
-                                width: 28; height: 28; radius: 14
-                                color: Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.20)
-                                Text { anchors.centerIn: parent; text: "󰎆"; color: Colors.color(4); font.family: Appearance.iconFont; font.pixelSize: 13 }
+                                width: 30; height: 30; radius: 15
+                                color: Colors.accentSurface
+                                Text { anchors.centerIn: parent; text: "󰎆"; color: Colors.accentColor; font.family: Appearance.iconFont; font.pixelSize: 13 }
                             }
 
                             ColumnLayout {
@@ -332,39 +332,34 @@ Scope {
                                 spacing: 1
                                 Text {
                                     Layout.fillWidth: true
-                                    text: root.activePlayer?.trackTitle || "Media Playback"
-                                    color: Colors.foreground
+                                    text: Media.title || Media.identity || "Media Playback"
+                                    color: Colors.foregroundColor
                                     font.family: Appearance.fontFamily
-                                    font.pixelSize: 11
-                                    font.bold: true
+                                    font.pixelSize: Appearance.fontSizeSmall + 1
+                                    font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: root.activePlayer?.trackArtist || root.activePlayer?.identity || ""
-                                    color: Colors.color(7)
+                                    text: Media.artist || Media.identity
+                                    color: Colors.textMuted
                                     font.family: Appearance.fontFamily
-                                    font.pixelSize: 10
+                                    font.pixelSize: Appearance.fontSizeXSmall
                                     elide: Text.ElideRight
                                 }
                             }
 
-                            // Play/Pause button
                             Rectangle {
-                                width: 28; height: 28; radius: 14
-                                color: Qt.rgba(1, 1, 1, 0.08)
+                                width: 30; height: 30; radius: 15
+                                color: Colors.surfaceRaised
                                 Text {
                                     anchors.centerIn: parent
-                                    text: root.activePlayer?.playbackState === MprisPlaybackState.Playing ? "󰏤" : "󰐊"
-                                    color: Colors.foreground
+                                    text: Media.activePlaying ? "󰏤" : "󰐊"
+                                    color: Colors.foregroundColor
                                     font.family: Appearance.iconFont
                                     font.pixelSize: 12
                                 }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.activePlayer?.togglePlaying()
-                                }
+                                StateLayer { anchors.fill: parent; radius: 15; onClicked: Media.togglePlaying() }
                             }
                         }
                     }

@@ -16,8 +16,14 @@ Scope {
 
     onMappedChanged: OverlayState.cheatsheetMapped = mapped
 
+    Connections {
+        target: OverlayState
+        function onCheatsheetToggleRequested() { root.toggle(); }
+        function onCheatsheetCloseRequested() { root.hide(); }
+    }
+
     readonly property var allSections: [
-        { name: "Launch and search", binds: [
+        { name: "Launch & search", icon: "󰍉", binds: [
             { keys: ["Super", "A / D / Space"], desc: "Open application launcher" },
             { keys: ["Super", "Q / Enter"], desc: "Open terminal" },
             { keys: ["Super", "E"], desc: "Open files" },
@@ -27,7 +33,7 @@ Scope {
             { keys: ["Super", "M"], desc: "Open emoji picker" },
             { keys: ["Super", "/"], desc: "Open this cheatsheet" }
         ] },
-        { name: "Windows", binds: [
+        { name: "Windows", icon: "󱂬", binds: [
             { keys: ["Super", "Arrows"], desc: "Focus a neighboring window" },
             { keys: ["Super", "H / K / L"], desc: "Focus left / up / right" },
             { keys: ["Super", "J"], desc: "Toggle split direction" },
@@ -37,17 +43,17 @@ Scope {
             { keys: ["Super", "Shift", "F"], desc: "Toggle floating" },
             { keys: ["Super", "P"], desc: "Toggle pseudo-tile" }
         ] },
-        { name: "Workspaces", binds: [
+        { name: "Workspaces", icon: "󰕮", binds: [
             { keys: ["Super", "0–9"], desc: "Switch to workspace" },
             { keys: ["Super", "Shift", "0–9"], desc: "Move window to workspace" },
             { keys: ["Super", "S"], desc: "Toggle scratch workspace" },
             { keys: ["Super", "Shift", "S"], desc: "Send window to scratch workspace" },
             { keys: ["Super", "Wheel"], desc: "Switch workspace" }
         ] },
-        { name: "Desktop and session", binds: [
+        { name: "Desktop & session", icon: "󰒓", binds: [
             { keys: ["Super", "W"], desc: "Choose wallpaper" },
             { keys: ["Super", "Shift", "W"], desc: "Arrange and resize shell widgets" },
-            { keys: ["Super", "N"], desc: "Toggle notifications" },
+            { keys: ["Super", "N"], desc: "Toggle control center" },
             { keys: ["Super", "Shift", "E"], desc: "Open power menu" },
             { keys: ["Arrows / 1–6"], desc: "Choose a power action; Enter runs it" },
             { keys: ["Super", "Shift", "R"], desc: "Reload Hyprland" },
@@ -55,7 +61,7 @@ Scope {
             { keys: ["Print"], desc: "Copy selected area screenshot" },
             { keys: ["Super", "Print"], desc: "Copy active window screenshot" }
         ] },
-        { name: "Media and hardware", binds: [
+        { name: "Media & hardware", icon: "󰕾", binds: [
             { keys: ["Volume keys"], desc: "Adjust or mute audio" },
             { keys: ["Scroll Lock"], desc: "Toggle audio output" },
             { keys: ["Brightness keys"], desc: "Adjust screen brightness" },
@@ -68,23 +74,25 @@ Scope {
 
     readonly property var sections: {
         const q = query.trim().toLowerCase();
-        if (!q)
-            return allSections;
+        if (!q) return allSections;
         return allSections.map(section => ({
             name: section.name,
+            icon: section.icon,
             binds: section.binds.filter(bind => (bind.keys.join(" ") + " " + bind.desc).toLowerCase().includes(q))
         })).filter(section => section.binds.length > 0);
     }
 
     function show() {
+        closeTimer.stop();
         query = "";
+        search.text = "";
         mapped = true;
         open = true;
         Qt.callLater(() => search.forceActiveFocus());
     }
     function hide() {
         open = false;
-        closeTimer.start();
+        closeTimer.restart();
     }
     function toggle() {
         open ? hide() : show();
@@ -98,13 +106,15 @@ Scope {
 
     IpcHandler {
         target: "cheatsheet"
-        function toggle(): void { root.toggle(); }
-        function open(): void { root.show(); }
+        function toggle(): void { OverlayState.toggleCheatsheet(); }
+        function open(): void { if (!root.open) OverlayState.toggleCheatsheet(); }
         function close(): void { root.hide(); }
     }
 
     PanelWindow {
         id: win
+        readonly property string focusedName: Hyprland.focusedMonitor?.name ?? ""
+        screen: Quickshell.screens.find(s => s.name === focusedName) ?? Quickshell.screens[0]
         visible: root.mapped
         color: "transparent"
         exclusiveZone: 0
@@ -119,9 +129,9 @@ Scope {
 
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.58)
+            color: Colors.scrim
             opacity: root.open ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Appearance.animFast } }
+            Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Appearance.easingStandard } }
         }
 
         MouseArea {
@@ -133,17 +143,17 @@ Scope {
             GlassCard {
                 id: card
                 anchors.centerIn: parent
-                width: Math.min(1120, parent.width - 48)
-                height: Math.min(820, parent.height - 56)
-                cardRadius: Appearance.radiusLarge
+                width: Math.min(1080, parent.width - 48)
+                height: Math.min(780, parent.height - 56)
+                cardRadius: Appearance.radiusXLarge
                 surfaceOpacity: Appearance.panelOpacity
                 shadowRadius: Appearance.shadowRadiusLarge
                 shadowOffset: Appearance.shadowOffsetLarge
                 borderColor: Colors.outlineStrong
                 opacity: root.open ? 1 : 0
-                scale: root.open ? 1 : 0.97
-                Behavior on opacity { NumberAnimation { duration: Appearance.animNormal; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: Appearance.animNormal; easing.type: Easing.OutCubic } }
+                scale: root.open ? 1 : 0.96
+                Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Appearance.easingStandard } }
+                Behavior on scale { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
 
                 MouseArea { anchors.fill: parent }
 
@@ -155,43 +165,36 @@ Scope {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 14
+
                         ColumnLayout {
                             spacing: 2
-                            Text { text: "Keyboard shortcuts"; color: Colors.foreground; font.family: Appearance.fontFamily; font.pixelSize: Appearance.fontSizeLarge + 5; font.weight: Font.Bold }
-                            Text { text: "A quick guide to the keys used by this desktop"; color: Colors.color(7); font.family: Appearance.fontFamily; font.pixelSize: Appearance.fontSizeSmall }
-                        }
-                        Item { Layout.fillWidth: true }
-                        Rectangle {
-                            Layout.preferredWidth: 300
-                            Layout.preferredHeight: 38
-                            radius: 12
-                            color: Qt.rgba(1, 1, 1, 0.07)
-                            border.width: 1
-                            border.color: search.activeFocus ? Colors.color(4) : Qt.rgba(1, 1, 1, 0.12)
-                            TextInput {
-                                id: search
-                                anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 12
-                                verticalAlignment: TextInput.AlignVCenter
-                                color: Colors.foreground
+                            Text {
+                                text: "Keyboard shortcuts"
+                                color: Colors.foregroundColor
                                 font.family: Appearance.fontFamily
-                                font.pixelSize: Appearance.fontSize
-                                onTextChanged: root.query = text
-                                Keys.onEscapePressed: root.hide()
+                                font.pixelSize: Appearance.fontSizeTitle + 1
+                                font.weight: Font.Bold
                             }
                             Text {
-                                anchors.fill: parent
-                                anchors.leftMargin: 12
-                                verticalAlignment: Text.AlignVCenter
-                                visible: !search.text && !search.activeFocus
-                                text: "Filter shortcuts..."
-                                color: Colors.textDim
+                                text: "A quick guide to the keys used across Hyprland & Quickshell"
+                                color: Colors.textMuted
                                 font.family: Appearance.fontFamily
-                                font.pixelSize: Appearance.fontSize
+                                font.pixelSize: Appearance.fontSizeSmall
                             }
                         }
-                        GlassButton { text: "Close"; onClicked: root.hide() }
+
+                        Item { Layout.fillWidth: true }
+
+                        GlassSearchField {
+                            id: search
+                            Layout.preferredWidth: 290
+                            Layout.preferredHeight: 40
+                            placeholderText: "Filter shortcuts…"
+                            onTextChanged: root.query = text
+                            Keys.onEscapePressed: root.hide()
+                        }
+
+                        GlassButton { text: "Esc"; onClicked: root.hide() }
                     }
 
                     Flickable {
@@ -204,73 +207,63 @@ Scope {
                         GridLayout {
                             id: cards
                             width: parent.width
-                            columns: width >= 820 ? 2 : 1
+                            columns: width >= 800 ? 2 : 1
                             columnSpacing: 14
                             rowSpacing: 14
 
                             Repeater {
                                 model: root.sections
-                                Rectangle {
+                                PanelCard {
                                     id: sectionCard
                                     required property var modelData
-                                    required property int index
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: sectionContent.implicitHeight + 26
-                                    radius: Appearance.radiusLarge
-                                    color: Qt.rgba(1, 1, 1, 0.035)
-                                    border.width: 1
-                                    border.color: Qt.rgba(Colors.color(sectionCard.index * 2).r, Colors.color(sectionCard.index * 2).g, Colors.color(sectionCard.index * 2).b, 0.34)
-                                    opacity: 0
-                                    Component.onCompleted: intro.start()
-                                    SequentialAnimation {
-                                        id: intro
-                                        PauseAnimation { duration: Appearance.animFast > 0 ? sectionCard.index * 24 : 0 }
-                                        NumberAnimation { target: sectionCard; property: "opacity"; to: 1; duration: Appearance.animNormal; easing.type: Easing.OutCubic }
-                                    }
+                                    Layout.preferredHeight: sectionContent.implicitHeight + 28
 
                                     ColumnLayout {
                                         id: sectionContent
                                         anchors.fill: parent
                                         anchors.margins: 14
-                                        spacing: 8
-                                        Text {
+                                        spacing: 9
+
+                                        SectionLabel {
+                                            icon: sectionCard.modelData.icon
                                             text: sectionCard.modelData.name
-                                            color: Colors.color(sectionCard.index * 2)
-                                            font.family: Appearance.fontFamily
-                                            font.pixelSize: Appearance.fontSize + 1
-                                            font.bold: true
                                         }
+
                                         Repeater {
                                             model: sectionCard.modelData.binds
                                             RowLayout {
                                                 id: bindRow
                                                 required property var modelData
                                                 Layout.fillWidth: true
-                                                spacing: 8
+                                                spacing: 10
+
                                                 Flow {
-                                                    Layout.preferredWidth: 190
+                                                    Layout.preferredWidth: 196
                                                     spacing: 4
                                                     Repeater {
                                                         model: bindRow.modelData.keys
                                                         Rectangle {
                                                             required property string modelData
                                                             implicitWidth: keyText.implicitWidth + 12
-                                                            implicitHeight: 23
-                                                            radius: 7
-                                                            color: Qt.rgba(1, 1, 1, 0.08)
+                                                            implicitHeight: 24
+                                                            radius: Appearance.radiusSmall
+                                                            color: Colors.surfaceRaised
                                                             border.width: 1
-                                                            border.color: Qt.rgba(1, 1, 1, 0.12)
+                                                            border.color: Colors.outlineStrong
                                                             Text {
                                                                 id: keyText
                                                                 anchors.centerIn: parent
                                                                 text: modelData
-                                                                color: Colors.foreground
+                                                                color: Colors.foregroundColor
                                                                 font.family: Appearance.monoFont
-                                                                font.pixelSize: 10
+                                                                font.pixelSize: Appearance.fontSizeXSmall
+                                                                font.weight: Font.Medium
                                                             }
                                                         }
                                                     }
                                                 }
+
                                                 Text {
                                                     Layout.fillWidth: true
                                                     text: bindRow.modelData.desc
@@ -285,6 +278,15 @@ Scope {
                                     }
                                 }
                             }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: root.sections.length === 0
+                            text: "No matching shortcuts"
+                            color: Colors.textDim
+                            font.family: Appearance.fontFamily
+                            font.pixelSize: Appearance.fontSize
                         }
                     }
                 }

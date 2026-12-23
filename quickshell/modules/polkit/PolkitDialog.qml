@@ -37,7 +37,7 @@ Scope {
 
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.52)
+            color: Colors.scrim
             opacity: win.visible ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Appearance.animFast } }
         }

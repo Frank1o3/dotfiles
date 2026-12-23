@@ -1,41 +1,57 @@
 import QtQuick
-import Quickshell.Io
-import Quickshell.Services.Pipewire
+import QtQuick.Controls
 import qs.config
+import qs.services
 
-Text {
+// Bar volume control backed by shared Audio singleton.
+// Left-click opens Audio page, right-click toggles mute, wheel adjusts volume.
+Rectangle {
     id: root
     property bool compact: false
-    readonly property PwNode sink: Pipewire.defaultAudioSink
-    readonly property bool muted: sink?.audio?.muted ?? true
-    readonly property real volume: sink?.audio?.volume ?? 0
+    property string screenName: ""
 
-    color: Colors.color(6)
-    font.family: Appearance.fontFamily
-    font.pixelSize: Appearance.fontSize
-    font.weight: Font.Bold
-    text: compact ? (muted ? "󰝟" : "󰕾") : ((muted ? "󰝟" : "󰕾") + " " + Math.round(volume * 100) + "%")
+    implicitWidth: label.implicitWidth + 12
+    implicitHeight: 28
+    radius: Appearance.radiusMedium
+    color: mouse.containsMouse ? Colors.surfaceHover : "transparent"
+    scale: mouse.pressed ? 0.92 : 1
 
-    PwObjectTracker {
-        objects: [root.sink]
+    Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+    Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
+
+    ToolTip.visible: mouse.containsMouse
+    ToolTip.delay: 450
+    ToolTip.text: Audio.hasSink
+        ? (Audio.muted ? `Muted · ${Audio.volumePercent}%` : `Volume ${Audio.volumePercent}%`)
+        : "No audio output"
+
+    Text {
+        id: label
+        anchors.centerIn: parent
+        text: root.compact ? Audio.volumeIcon : `${Audio.volumeIcon} ${Audio.volumePercent}%`
+        color: !Audio.hasSink || Audio.muted ? Colors.textDim : Colors.textMain
+        font.family: Appearance.iconFont
+        font.pixelSize: Appearance.iconSize
+        Behavior on color { ColorAnimation { duration: Appearance.animFast } }
     }
 
     MouseArea {
+        id: mouse
         anchors.fill: parent
-        anchors.topMargin: -10
-        anchors.bottomMargin: -10
+        anchors.topMargin: -6
+        anchors.bottomMargin: -6
+        hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: mouse => {
-            if (mouse.button === Qt.RightButton && root.sink?.audio) {
-                root.sink.audio.muted = !root.sink.audio.muted;
-            }
+        cursorShape: Qt.PointingHandCursor
+        onClicked: event => {
+            if (event.button === Qt.RightButton)
+                Audio.toggleMute();
+            else
+                PanelState.toggle(root.screenName, "audio");
         }
         onWheel: wheel => {
-            if (!root.sink?.audio)
-                return;
-            const step = 0.05;
-            const delta = wheel.angleDelta.y > 0 ? step : -step;
-            root.sink.audio.volume = Math.max(0, Math.min(1, root.sink.audio.volume + delta));
+            const delta = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
+            Audio.stepVolume(delta);
         }
     }
 }

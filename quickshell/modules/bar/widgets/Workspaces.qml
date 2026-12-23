@@ -1,29 +1,38 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Hyprland
 import qs.config
 
 RowLayout {
     id: root
-    spacing: 8
+    spacing: 7
 
-    // App Launcher icon
+    // App Launcher icon — triggers in-process OverlayState (no subprocess)
     Rectangle {
         id: launcherBtn
-        implicitWidth: 24
-        implicitHeight: 24
-        radius: 12
-        color: launcherMouse.containsMouse ? Colors.surfaceHover : Colors.surfaceSubtle
+        Layout.preferredWidth: 28
+        Layout.preferredHeight: 28
+        radius: 14
+        color: launcherMouse.containsMouse ? Colors.accentSurface : Colors.surfaceSubtle
         border.width: 1
-        border.color: launcherMouse.containsMouse ? Colors.accentOutline : Colors.outline
+        border.color: OverlayState.launcherMapped || launcherMouse.containsMouse
+            ? Colors.accentOutline
+            : Colors.outline
+        scale: launcherMouse.pressed ? 0.9 : 1
+
+        Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+        Behavior on border.color { ColorAnimation { duration: Appearance.animFast } }
+        Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
 
         Text {
             anchors.centerIn: parent
             text: "󰮯"
-            color: launcherMouse.containsMouse ? Colors.color(4) : Colors.foreground
+            color: OverlayState.launcherMapped || launcherMouse.containsMouse
+                ? Colors.accentColor
+                : Colors.foregroundColor
             font.family: Appearance.iconFont
-            font.pixelSize: 14
+            font.pixelSize: Appearance.iconSize
+            Behavior on color { ColorAnimation { duration: Appearance.animFast } }
         }
 
         MouseArea {
@@ -32,7 +41,7 @@ RowLayout {
             anchors.margins: -4
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Quickshell.execDetached(["qs", "ipc", "call", "launcher", "toggle"])
+            onClicked: OverlayState.toggleLauncher()
         }
     }
 
@@ -42,37 +51,38 @@ RowLayout {
         delegate: Rectangle {
             id: ws
             required property var modelData
-            property bool active: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === modelData.id
-            property bool occupied: modelData.windows > 0
-            property bool hovered: wsMouse.containsMouse
+            readonly property bool active: Hyprland.focusedWorkspace?.id === modelData.id
+            readonly property bool occupied: modelData.windows > 0
+            readonly property bool hovered: wsMouse.containsMouse
 
-            implicitWidth: active ? 28 : (occupied ? 18 : 10)
-            implicitHeight: 18
-            radius: 9
-            color: active ? Colors.accentColor : (occupied ? Colors.surfaceRaised : Colors.surfaceSubtle)
+            Layout.preferredWidth: active ? 30 : (hovered ? 22 : (occupied ? 18 : 10))
+            Layout.preferredHeight: 20
+            radius: 10
+            color: active
+                ? Colors.accentColor
+                : (hovered ? Colors.surfaceHover : (occupied ? Colors.surfaceRaised : Colors.surfaceSubtle))
             border.width: 1
-            border.color: active ? Colors.accentOutline : (hovered ? Colors.outlineStrong : Colors.outline)
+            border.color: active
+                ? Colors.accentOutline
+                : (hovered ? Colors.outlineStrong : Colors.outline)
+            scale: wsMouse.pressed ? 0.92 : 1
+
+            Behavior on Layout.preferredWidth {
+                NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized }
+            }
+            Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+            Behavior on border.color { ColorAnimation { duration: Appearance.animFast } }
+            Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
 
             Text {
-                visible: ws.active || ws.hovered
                 anchors.centerIn: parent
                 text: ws.modelData.id
-                color: ws.active ? Colors.background : Colors.textMain
+                color: ws.active ? Colors.accentForeground : Colors.textMain
                 font.family: Appearance.fontFamily
-                font.pixelSize: 11
-                font.bold: true
-            }
-
-            Behavior on implicitWidth {
-                NumberAnimation {
-                    duration: Appearance.animFast
-                    easing.type: Easing.OutCubic
-                }
-            }
-            Behavior on color {
-                ColorAnimation {
-                    duration: Appearance.animFast
-                }
+                font.pixelSize: Appearance.fontSizeSmall
+                font.weight: Font.Bold
+                opacity: ws.active || ws.hovered ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Appearance.animFast } }
             }
 
             MouseArea {
@@ -80,8 +90,8 @@ RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: -3
                 anchors.rightMargin: -3
-                anchors.topMargin: -5
-                anchors.bottomMargin: -5
+                anchors.topMargin: -6
+                anchors.bottomMargin: -6
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Hyprland.dispatch("workspace " + ws.modelData.id)

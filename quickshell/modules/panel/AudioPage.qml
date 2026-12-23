@@ -2,110 +2,78 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris
 import qs.config
 import qs.config.components
 import qs.services
 
+// Unified Audio & Media page backed by shared Audio and Media singletons.
 ColumnLayout {
     id: root
     spacing: 12
 
-    readonly property PwNode sink: Pipewire.defaultAudioSink
-    readonly property PwNode source: Pipewire.defaultAudioSource
+    readonly property var player: Media.activePlayer
+    readonly property var players: Media.players
 
-    // Multi-player MPRIS support
-    readonly property var players: Mpris.players.values
-    property int selectedPlayerIndex: 0
-    readonly property MprisPlayer player: (players.length > 0 && selectedPlayerIndex < players.length)
-        ? players[selectedPlayerIndex]
-        : (players.length > 0 ? players[0] : null)
-
-    // Track active pipewire objects
-    readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream)
-    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.audio)
-    PwObjectTracker {
-        objects: [root.sink, root.source].concat(root.sinks).concat(root.streams)
-    }
-
-    function formatTime(seconds) {
-        if (!seconds || isNaN(seconds) || seconds <= 0) return "0:00";
-        const totalSeconds = Math.floor(seconds);
-        const mins = Math.floor(totalSeconds / 60);
-        const secs = totalSeconds % 60;
-        return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-    }
-
-    Timer {
-        interval: 250
-        repeat: true
-        running: !!root.player
-            && root.player.positionSupported
-            && root.player.playbackState === MprisPlaybackState.Playing
-        onTriggered: root.player.positionChanged()
-    }
-
-    // Header row with title & player selector
+    // Multi-player selector pills when multiple players are active
     RowLayout {
         Layout.fillWidth: true
-        spacing: 10
+        spacing: 8
+        visible: root.players.length > 1
 
-        Text {
-            text: "Audio & Media"
-            color: Colors.foreground
-            font.family: Appearance.fontFamily
-            font.pixelSize: Appearance.fontSize + 2
-            font.bold: true
-        }
+        SectionLabel { icon: "󰎆"; text: "Players" }
 
-        Item { Layout.fillWidth: true }
+        Flickable {
+            Layout.fillWidth: true
+            height: 28
+            contentWidth: playerRow.implicitWidth
+            clip: true
 
-        // Player switcher pills if multiple media players exist
-        Row {
-            spacing: 6
-            visible: root.players.length > 1
+            Row {
+                id: playerRow
+                spacing: 6
 
-            Repeater {
-                model: root.players
-                delegate: Rectangle {
-                    required property var modelData
-                    required property int index
+                Repeater {
+                    model: root.players
+                    delegate: Rectangle {
+                        id: pChip
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: root.player === modelData
 
-                    width: playerTabContent.implicitWidth + 14
-                    height: 26
-                    radius: 13
-                    color: root.selectedPlayerIndex === index
-                        ? Colors.accentSurface
-                        : Colors.surfaceSubtle
-                    border.width: 1
-                    border.color: root.selectedPlayerIndex === index
-                        ? Colors.color(4)
-                        : Colors.outline
+                        implicitWidth: tabContent.implicitWidth + 18
+                        height: 26
+                        radius: 13
+                        color: selected ? Colors.accentSurface : Colors.surfaceSubtle
+                        border.width: 1
+                        border.color: selected ? Colors.accentOutline : Colors.outline
 
-                    Row {
-                        id: playerTabContent
-                        anchors.centerIn: parent
-                        spacing: 5
-                        Text {
-                            text: modelData.playbackState === MprisPlaybackState.Playing ? "󰎆" : "󰏤"
-                            color: root.selectedPlayerIndex === index ? Colors.color(4) : Colors.color(7)
-                            font.family: Appearance.iconFont
-                            font.pixelSize: 11
+                        Row {
+                            id: tabContent
+                            anchors.centerIn: parent
+                            spacing: 5
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: pChip.modelData.playbackState === MprisPlaybackState.Playing ? "󰎆" : "󰏤"
+                                color: pChip.selected ? Colors.accentColor : Colors.textMuted
+                                font.family: Appearance.iconFont
+                                font.pixelSize: 11
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: pChip.modelData.identity || `Player ${pChip.index + 1}`
+                                color: pChip.selected ? Colors.foregroundColor : Colors.textMuted
+                                font.family: Appearance.fontFamily
+                                font.pixelSize: Appearance.fontSizeXSmall
+                                font.weight: pChip.selected ? Font.Bold : Font.Medium
+                            }
                         }
-                        Text {
-                            text: modelData.identity || `Player ${index + 1}`
-                            color: root.selectedPlayerIndex === index ? Colors.foreground : Colors.color(7)
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: 10
-                            font.bold: root.selectedPlayerIndex === index
-                        }
-                    }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.selectedPlayerIndex = index
+                        StateLayer {
+                            anchors.fill: parent
+                            radius: 13
+                            onClicked: Media.selectPlayer(pChip.index)
+                        }
                     }
                 }
             }
@@ -113,13 +81,10 @@ ColumnLayout {
     }
 
     // Media Player Card
-    Rectangle {
+    PanelCard {
         Layout.fillWidth: true
-        implicitHeight: mediaContent.implicitHeight + 24
-        radius: Appearance.radiusLarge
-        color: Colors.surfaceSubtle
-        border.width: 1
-        border.color: Colors.outline
+        implicitHeight: mediaContent.implicitHeight + 28
+        highlighted: Media.activePlaying
 
         ColumnLayout {
             id: mediaContent
@@ -131,34 +96,33 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 14
 
-                // Album art or music icon
                 Rectangle {
                     Layout.preferredWidth: 84
                     Layout.preferredHeight: 84
-                    radius: 14
-                    color: Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.16)
+                    radius: Appearance.cardRadius + 2
+                    color: Colors.accentSurface
                     border.width: 1
-                    border.color: Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.3)
+                    border.color: Colors.accentOutline
                     clip: true
 
                     Image {
                         anchors.fill: parent
-                        visible: !!root.player?.trackArtUrl
-                        source: root.player?.trackArtUrl ?? ""
+                        visible: Media.artUrl.length > 0
+                        source: Media.artUrl
                         fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
                     }
 
                     Text {
                         anchors.centerIn: parent
-                        visible: !root.player?.trackArtUrl
+                        visible: Media.artUrl.length === 0
                         text: root.player ? "󰎆" : "󰝛"
-                        color: Colors.color(4)
+                        color: Colors.accentColor
                         font.family: Appearance.iconFont
                         font.pixelSize: 32
                     }
                 }
 
-                // Track details & main controls
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -167,30 +131,30 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Text {
                             Layout.fillWidth: true
-                            text: root.player?.trackTitle || (root.player ? "Playing" : "No active media playback")
-                            color: Colors.foreground
+                            text: Media.title || (root.player ? "Playing" : "No active media playback")
+                            color: Colors.foregroundColor
                             font.family: Appearance.fontFamily
-                            font.pixelSize: Appearance.fontSize + 1
-                            font.bold: true
+                            font.pixelSize: Appearance.fontSize + 2
+                            font.weight: Font.Bold
                             elide: Text.ElideRight
                         }
 
-                        // Visualizer
                         CavaVisualizer {
-                            visible: root.player?.playbackState === MprisPlaybackState.Playing
+                            visible: Media.activePlaying
                             barCount: 10
                             maxHeight: 18
                             barWidth: 3
-                            barColor: Colors.color(4)
                         }
                     }
 
                     Text {
                         Layout.fillWidth: true
-                        text: (root.player?.trackArtist ? root.player.trackArtist : "") +
-                              (root.player?.trackAlbum ? ` · ${root.player.trackAlbum}` : "") ||
-                              (root.player ? (root.player.identity || "Media Player") : "Play audio in any application to control it here")
-                        color: Colors.color(7)
+                        text: {
+                            const line = (Media.artist || "") + (Media.album ? ` · ${Media.album}` : "");
+                            if (line.length > 0) return line;
+                            return root.player ? (Media.identity || "Media Player") : "Play audio in any app to control it here";
+                        }
+                        color: Colors.textMuted
                         font.family: Appearance.fontFamily
                         font.pixelSize: Appearance.fontSizeSmall
                         elide: Text.ElideRight
@@ -198,79 +162,78 @@ ColumnLayout {
 
                     Item { Layout.preferredHeight: 4 }
 
-                    // Media control buttons row
+                    // Playback controls with StateLayer feedback
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
                         visible: !!root.player
 
-                        // Shuffle Button
                         Rectangle {
                             visible: root.player?.shuffleSupported ?? false
-                            width: 28; height: 28; radius: 14
+                            width: 30; height: 30; radius: 15
                             color: root.player?.shuffle ? Colors.accentSurface : Colors.surfaceSubtle
+                            border.width: root.player?.shuffle ? 1 : 0
+                            border.color: Colors.accentOutline
                             Text {
                                 anchors.centerIn: parent
                                 text: "󰒝"
-                                color: root.player?.shuffle ? Colors.color(4) : Colors.textMuted
+                                color: root.player?.shuffle ? Colors.accentColor : Colors.textMuted
                                 font.family: Appearance.iconFont
                                 font.pixelSize: 13
                             }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
+                            StateLayer {
+                                anchors.fill: parent; radius: 15
                                 onClicked: if (root.player) root.player.shuffle = !root.player.shuffle
                             }
                         }
 
-                        // Previous
                         Rectangle {
-                            width: 32; height: 32; radius: 16
-                            color: prevMouse.containsMouse ? Colors.surfaceHover : Colors.surfaceSubtle
-                            Text { anchors.centerIn: parent; text: "󰒮"; color: Colors.foreground; font.family: Appearance.iconFont; font.pixelSize: 14 }
-                            MouseArea { id: prevMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.player?.previous() }
+                            width: 34; height: 34; radius: 17
+                            color: Colors.surfaceSubtle
+                            border.width: 1
+                            border.color: Colors.outline
+                            Text { anchors.centerIn: parent; text: "󰒮"; color: Colors.foregroundColor; font.family: Appearance.iconFont; font.pixelSize: 14 }
+                            StateLayer { anchors.fill: parent; radius: 17; onClicked: Media.previous() }
                         }
 
-                        // Play / Pause
                         Rectangle {
-                            width: 36; height: 36; radius: 18
-                            color: Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.28)
-                            border.width: 1
-                            border.color: Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.5)
+                            width: 38; height: 38; radius: 19
+                            color: Colors.accentColor
                             Text {
                                 anchors.centerIn: parent
-                                text: root.player?.playbackState === MprisPlaybackState.Playing ? "󰏤" : "󰐊"
-                                color: Colors.foreground
+                                text: Media.activePlaying ? "󰏤" : "󰐊"
+                                color: Colors.accentForeground
                                 font.family: Appearance.iconFont
                                 font.pixelSize: 16
                             }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.player?.togglePlaying() }
+                            StateLayer { anchors.fill: parent; radius: 19; stateColor: Colors.accentForeground; onClicked: Media.togglePlaying() }
                         }
 
-                        // Next
                         Rectangle {
-                            width: 32; height: 32; radius: 16
-                            color: nextMouse.containsMouse ? Colors.surfaceHover : Colors.surfaceSubtle
-                            Text { anchors.centerIn: parent; text: "󰒭"; color: Colors.foreground; font.family: Appearance.iconFont; font.pixelSize: 14 }
-                            MouseArea { id: nextMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.player?.next() }
+                            width: 34; height: 34; radius: 17
+                            color: Colors.surfaceSubtle
+                            border.width: 1
+                            border.color: Colors.outline
+                            Text { anchors.centerIn: parent; text: "󰒭"; color: Colors.foregroundColor; font.family: Appearance.iconFont; font.pixelSize: 14 }
+                            StateLayer { anchors.fill: parent; radius: 17; onClicked: Media.next() }
                         }
 
-                        // Loop / Repeat mode
                         Rectangle {
                             visible: root.player?.loopSupported ?? false
-                            width: 28; height: 28; radius: 14
                             readonly property bool isLooping: root.player?.loopState !== MprisLoopState.None
+                            width: 30; height: 30; radius: 15
                             color: isLooping ? Colors.accentSurface : Colors.surfaceSubtle
+                            border.width: isLooping ? 1 : 0
+                            border.color: Colors.accentOutline
                             Text {
                                 anchors.centerIn: parent
                                 text: root.player?.loopState === MprisLoopState.Track ? "󰑘" : "󰑖"
-                                color: parent.isLooping ? Colors.color(4) : Colors.textMuted
+                                color: parent.isLooping ? Colors.accentColor : Colors.textMuted
                                 font.family: Appearance.iconFont
                                 font.pixelSize: 13
                             }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
+                            StateLayer {
+                                anchors.fill: parent; radius: 15
                                 onClicked: {
                                     if (!root.player) return;
                                     if (root.player.loopState === MprisLoopState.None)
@@ -288,58 +251,96 @@ ColumnLayout {
                 }
             }
 
-            // Seek Bar (if track length is known & seek is supported)
+            // Draggable Seek Bar
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
-                visible: !!root.player && (root.player.length > 0 || root.player.positionSupported)
+                spacing: 10
+                visible: !!root.player && (Media.length > 0 || root.player.positionSupported)
+
+                property real dragRatio: 0
 
                 Text {
-                    text: root.formatTime(root.player?.position ?? 0)
-                    color: Colors.color(7)
-                    font.family: Appearance.fontFamily
+                    text: Media.formatTime(seekMouse.pressed ? parent.dragRatio * Media.length : Media.position)
+                    color: Colors.textMuted
+                    font.family: Appearance.monoFont
                     font.pixelSize: 10
                 }
 
-                Rectangle {
+                Item {
                     id: seekTrack
                     Layout.fillWidth: true
-                    height: 5
-                    radius: 2.5
-                    color: Colors.surfaceRaised
+                    height: 18
+
+                    readonly property real ratio: seekMouse.pressed
+                        ? parent.dragRatio
+                        : Math.max(0, Math.min(1, Media.position / Math.max(1, Media.length)))
 
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: parent.width * Math.max(0, Math.min(1, (root.player?.position ?? 0) / Math.max(1, root.player?.length ?? 1)))
-                        radius: parent.radius
-                        color: Colors.color(4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: seekMouse.containsMouse || seekMouse.pressed ? 6 : 4
+                        radius: height / 2
+                        color: Colors.surfaceRaised
+                        Behavior on height { NumberAnimation { duration: Appearance.animInstant } }
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            width: parent.width * seekTrack.ratio
+                            radius: parent.radius
+                            color: Colors.accentColor
+                            Behavior on width {
+                                enabled: !seekMouse.pressed
+                                NumberAnimation { duration: Appearance.animFast }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: 12; height: 12; radius: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: Math.max(0, Math.min(parent.width - width, parent.width * seekTrack.ratio - width / 2))
+                        color: Colors.foregroundColor
+                        scale: seekMouse.containsMouse || seekMouse.pressed ? 1 : 0
+                        Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingPop } }
                     }
 
                     MouseArea {
+                        id: seekMouse
                         anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: mouse => {
-                            if (!root.player || !root.player.length || !root.player.canSeek) return;
-                            const targetRatio = Math.max(0, Math.min(1, mouse.x / seekTrack.width));
-                            const targetPos = targetRatio * root.player.length;
-                            root.player.position = targetPos;
+                        hoverEnabled: true
+                        cursorShape: root.player?.canSeek ? Qt.PointingHandCursor : Qt.ArrowCursor
+
+                        onPressed: mouse => {
+                            if (!root.player?.canSeek || !Media.length) return;
+                            Media.userSeeking = true;
+                            parent.parent.dragRatio = Math.max(0, Math.min(1, mouse.x / Math.max(1, seekTrack.width)));
                         }
+                        onPositionChanged: mouse => {
+                            if (!pressed) return;
+                            parent.parent.dragRatio = Math.max(0, Math.min(1, mouse.x / Math.max(1, seekTrack.width)));
+                        }
+                        onReleased: {
+                            if (root.player?.canSeek && Media.length)
+                                root.player.position = parent.parent.dragRatio * Media.length;
+                            Media.userSeeking = false;
+                        }
+                        onCanceled: Media.userSeeking = false
                     }
                 }
 
                 Text {
-                    text: root.formatTime(root.player?.length ?? 0)
-                    color: Colors.color(7)
-                    font.family: Appearance.fontFamily
+                    text: Media.formatTime(Media.length)
+                    color: Colors.textMuted
+                    font.family: Appearance.monoFont
                     font.pixelSize: 10
                 }
             }
         }
     }
 
-    // Scrollable area for device controls & application volume streams
+    // Scrollable device controls & per-app streams
     ScrollView {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -350,14 +351,10 @@ ColumnLayout {
             width: parent.width
             spacing: 12
 
-            // Output Devices & Master Volume
-            Rectangle {
+            // Output Device
+            PanelCard {
                 Layout.fillWidth: true
                 implicitHeight: outputSection.implicitHeight + 28
-                radius: Appearance.radiusLarge
-                color: Colors.surfaceSubtle
-                border.width: 1
-                border.color: Colors.outline
 
                 ColumnLayout {
                     id: outputSection
@@ -367,106 +364,82 @@ ColumnLayout {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "󰕾"; color: Colors.color(4); font.family: Appearance.iconFont; font.pixelSize: 16 }
-                        Text {
-                            text: "Output Device"
-                            color: Colors.foreground
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: Appearance.fontSize
-                            font.bold: true
-                        }
+                        SectionLabel { icon: "󰕾"; text: "Output" }
                         Text {
                             Layout.fillWidth: true
-                            text: root.sink?.description || root.sink?.name || "Default Output"
-                            color: Colors.color(7)
+                            text: Audio.sink?.description || Audio.sink?.name || "No output"
+                            color: Colors.textMuted
                             font.family: Appearance.fontFamily
                             font.pixelSize: Appearance.fontSizeSmall
                             elide: Text.ElideRight
                         }
-                        Text {
-                            text: `${Math.round((root.sink?.audio?.volume ?? 0) * 100)}%`
-                            color: Colors.foreground
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: Appearance.fontSizeSmall
-                            font.bold: true
-                        }
                     }
 
-                    // Master Volume Slider + Mute
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
 
                         GlassSlider {
                             Layout.fillWidth: true
-                            icon: root.sink?.audio?.muted ? "󰝟" : "󰕾"
-                            value: root.sink?.audio?.volume ?? 0
-                            onMoved: val => { if (root.sink?.audio) root.sink.audio.volume = val }
+                            icon: Audio.volumeIcon
+                            iconClickable: true
+                            muted: Audio.muted
+                            value: Audio.volume
+                            onMoved: val => Audio.setVolume(val)
+                            onIconClicked: Audio.toggleMute()
                         }
 
                         GlassButton {
-                            icon: root.sink?.audio?.muted ? "󰝟" : "󰕾"
-                            text: root.sink?.audio?.muted ? "Unmute" : "Mute"
-                            accent: root.sink?.audio?.muted
-                            onClicked: if (root.sink?.audio) root.sink.audio.muted = !root.sink.audio.muted
+                            icon: Audio.volumeIcon
+                            text: Audio.muted ? "Unmute" : "Mute"
+                            accent: Audio.muted
+                            onClicked: Audio.toggleMute()
                         }
                     }
 
-                    // Available Sink Selection Chips
-                    ColumnLayout {
+                    Flow {
                         Layout.fillWidth: true
-                        spacing: 4
-                        visible: root.sinks.length > 1
+                        spacing: 6
+                        visible: Audio.sinks.length > 1
 
-                        Text {
-                            text: "Available Outputs:"
-                            color: Colors.color(7)
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: 10
-                            font.bold: true
-                        }
+                        Repeater {
+                            model: Audio.sinks
+                            delegate: Rectangle {
+                                id: sinkChip
+                                required property var modelData
+                                readonly property bool isCurrent: Audio.sink?.id === modelData.id
+                                implicitWidth: sinkRow.implicitWidth + 20
+                                implicitHeight: 28
+                                radius: 14
+                                color: isCurrent ? Colors.accentSurface : Colors.surfaceSubtle
+                                border.width: 1
+                                border.color: isCurrent ? Colors.accentOutline : Colors.outline
 
-                        Flow {
-                            Layout.fillWidth: true
-                            spacing: 6
-
-                            Repeater {
-                                model: root.sinks
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property bool isCurrent: root.sink?.id === modelData.id
-                                    implicitWidth: sinkChipText.implicitWidth + 24
-                                    implicitHeight: 26
-                                    radius: 13
-                                    color: isCurrent
-                                        ? Qt.rgba(Colors.color(4).r, Colors.color(4).g, Colors.color(4).b, 0.24)
-                                        : Colors.surfaceSubtle
-                                    border.width: 1
-                                    border.color: isCurrent ? Colors.accentOutline : Colors.outline
-
-                                    Row {
-                                        id: sinkChipText
-                                        anchors.centerIn: parent
-                                        spacing: 5
-                                        Text {
-                                            text: isCurrent ? "✓" : "󰕾"
-                                            color: isCurrent ? Colors.color(4) : Colors.color(7)
-                                            font.pixelSize: 10
-                                        }
-                                        Text {
-                                            text: modelData.description || modelData.name || "Output"
-                                            color: isCurrent ? Colors.foreground : Colors.color(7)
-                                            font.family: Appearance.fontFamily
-                                            font.pixelSize: 10
-                                            font.bold: isCurrent
-                                        }
+                                Row {
+                                    id: sinkRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: sinkChip.isCurrent ? "󰄬" : "󰕾"
+                                        color: sinkChip.isCurrent ? Colors.accentColor : Colors.textMuted
+                                        font.family: Appearance.iconFont
+                                        font.pixelSize: 11
                                     }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: Pipewire.preferredDefaultAudioSink = modelData
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: sinkChip.modelData.description || sinkChip.modelData.name || "Output"
+                                        color: sinkChip.isCurrent ? Colors.foregroundColor : Colors.textMuted
+                                        font.family: Appearance.fontFamily
+                                        font.pixelSize: Appearance.fontSizeXSmall
+                                        font.weight: sinkChip.isCurrent ? Font.Bold : Font.Medium
                                     }
+                                }
+
+                                StateLayer {
+                                    anchors.fill: parent
+                                    radius: 14
+                                    onClicked: Audio.setDefaultSink(sinkChip.modelData)
                                 }
                             }
                         }
@@ -474,14 +447,10 @@ ColumnLayout {
                 }
             }
 
-            // Input / Microphone Section
-            Rectangle {
+            // Input / Microphone
+            PanelCard {
                 Layout.fillWidth: true
                 implicitHeight: inputSection.implicitHeight + 28
-                radius: Appearance.radiusLarge
-                color: Colors.surfaceSubtle
-                border.width: 1
-                border.color: Colors.outline
 
                 ColumnLayout {
                     id: inputSection
@@ -491,28 +460,14 @@ ColumnLayout {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "󰍬"; color: Colors.color(2); font.family: Appearance.iconFont; font.pixelSize: 16 }
-                        Text {
-                            text: "Input Device"
-                            color: Colors.foreground
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: Appearance.fontSize
-                            font.bold: true
-                        }
+                        SectionLabel { icon: "󰍬"; text: "Input" }
                         Text {
                             Layout.fillWidth: true
-                            text: root.source?.description || root.source?.name || "Microphone"
-                            color: Colors.color(7)
+                            text: Audio.source?.description || Audio.source?.name || "Microphone"
+                            color: Colors.textMuted
                             font.family: Appearance.fontFamily
                             font.pixelSize: Appearance.fontSizeSmall
                             elide: Text.ElideRight
-                        }
-                        Text {
-                            text: `${Math.round((root.source?.audio?.volume ?? 0) * 100)}%`
-                            color: Colors.foreground
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: Appearance.fontSizeSmall
-                            font.bold: true
                         }
                     }
 
@@ -522,30 +477,77 @@ ColumnLayout {
 
                         GlassSlider {
                             Layout.fillWidth: true
-                            icon: root.source?.audio?.muted ? "󰍭" : "󰍬"
-                            value: root.source?.audio?.volume ?? 0
-                            onMoved: val => { if (root.source?.audio) root.source.audio.volume = val }
+                            icon: Audio.micIcon
+                            iconClickable: true
+                            muted: Audio.sourceMuted
+                            value: Audio.sourceVolume
+                            onMoved: val => Audio.setSourceVolume(val)
+                            onIconClicked: Audio.toggleSourceMute()
                         }
 
                         GlassButton {
-                            icon: root.source?.audio?.muted ? "󰍭" : "󰍬"
-                            text: root.source?.audio?.muted ? "Unmute" : "Mute"
-                            accent: root.source?.audio?.muted
-                            onClicked: if (root.source?.audio) root.source.audio.muted = !root.source.audio.muted
+                            icon: Audio.micIcon
+                            text: Audio.sourceMuted ? "Unmute" : "Mute"
+                            accent: Audio.sourceMuted
+                            onClicked: Audio.toggleSourceMute()
+                        }
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        visible: Audio.sources.length > 1
+
+                        Repeater {
+                            model: Audio.sources
+                            delegate: Rectangle {
+                                id: srcChip
+                                required property var modelData
+                                readonly property bool isCurrent: Audio.source?.id === modelData.id
+                                implicitWidth: srcRow.implicitWidth + 20
+                                implicitHeight: 28
+                                radius: 14
+                                color: isCurrent ? Colors.accentSurface : Colors.surfaceSubtle
+                                border.width: 1
+                                border.color: isCurrent ? Colors.accentOutline : Colors.outline
+
+                                Row {
+                                    id: srcRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: srcChip.isCurrent ? "󰄬" : "󰍬"
+                                        color: srcChip.isCurrent ? Colors.accentColor : Colors.textMuted
+                                        font.family: Appearance.iconFont
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: srcChip.modelData.description || srcChip.modelData.name || "Input"
+                                        color: srcChip.isCurrent ? Colors.foregroundColor : Colors.textMuted
+                                        font.family: Appearance.fontFamily
+                                        font.pixelSize: Appearance.fontSizeXSmall
+                                        font.weight: srcChip.isCurrent ? Font.Bold : Font.Medium
+                                    }
+                                }
+
+                                StateLayer {
+                                    anchors.fill: parent
+                                    radius: 14
+                                    onClicked: Audio.setDefaultSource(srcChip.modelData)
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Application Volume Streams (Per-App Audio)
-            Rectangle {
+            // Per-App Volume Streams
+            PanelCard {
                 Layout.fillWidth: true
-                visible: root.streams.length > 0
+                visible: Audio.streams.length > 0
                 implicitHeight: appStreamsSection.implicitHeight + 28
-                radius: Appearance.radiusLarge
-                color: Colors.surfaceSubtle
-                border.width: 1
-                border.color: Colors.outline
 
                 ColumnLayout {
                     id: appStreamsSection
@@ -555,78 +557,44 @@ ColumnLayout {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "󰝚"; color: Colors.color(6); font.family: Appearance.iconFont; font.pixelSize: 15 }
+                        SectionLabel { icon: "󰝚"; text: "Applications"; Layout.fillWidth: true }
                         Text {
-                            text: "Application Volumes"
-                            color: Colors.foreground
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: Appearance.fontSize
-                            font.bold: true
-                        }
-                        Text {
-                            text: `${root.streams.length} active`
-                            color: Colors.color(7)
-                            font.family: Appearance.fontFamily
+                            text: `${Audio.streams.length} active`
+                            color: Colors.textDim
+                            font.family: Appearance.monoFont
                             font.pixelSize: 10
                         }
                     }
 
                     Repeater {
-                        model: root.streams
-                        delegate: ColumnLayout {
+                        model: Audio.streams
+                        delegate: RowLayout {
+                            id: streamRow
                             required property var modelData
                             Layout.fillWidth: true
-                            spacing: 4
+                            spacing: 8
 
-                            RowLayout {
+                            GlassSlider {
                                 Layout.fillWidth: true
-                                Text {
-                                    text: modelData.properties["application.name"] || modelData.description || modelData.name || "App"
-                                    color: Colors.foreground
-                                    font.family: Appearance.fontFamily
-                                    font.pixelSize: Appearance.fontSizeSmall
-                                    font.bold: true
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    text: `${Math.round((modelData.audio?.volume ?? 0) * 100)}%`
-                                    color: Colors.color(7)
-                                    font.family: Appearance.fontFamily
-                                    font.pixelSize: 10
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-
-                                GlassSlider {
-                                    Layout.fillWidth: true
-                                    icon: modelData.audio?.muted ? "󰝟" : "󰕾"
-                                    value: modelData.audio?.volume ?? 0
-                                    onMoved: val => { if (modelData.audio) modelData.audio.volume = val }
-                                }
-
-                                GlassButton {
-                                    icon: modelData.audio?.muted ? "󰝟" : "󰕾"
-                                    text: modelData.audio?.muted ? "Unmute" : "Mute"
-                                    accent: modelData.audio?.muted
-                                    onClicked: if (modelData.audio) modelData.audio.muted = !modelData.audio.muted
-                                }
+                                icon: streamRow.modelData.audio?.muted ? "󰝟" : "󰕾"
+                                labelText: streamRow.modelData.properties["application.name"] || streamRow.modelData.description || streamRow.modelData.name || "App"
+                                muted: streamRow.modelData.audio?.muted ?? false
+                                iconClickable: true
+                                value: streamRow.modelData.audio?.volume ?? 0
+                                onMoved: val => { if (streamRow.modelData.audio) streamRow.modelData.audio.volume = val }
+                                onIconClicked: { if (streamRow.modelData.audio) streamRow.modelData.audio.muted = !streamRow.modelData.audio.muted }
                             }
                         }
                     }
                 }
             }
 
-            // Advanced Audio Launcher (pavucontrol)
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
                 GlassButton {
                     icon: "󰒓"
-                    text: "Advanced Mixer (pavucontrol)"
+                    text: "Open pavucontrol"
                     onClicked: Quickshell.execDetached(["pavucontrol"])
                 }
             }

@@ -1,49 +1,45 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
+import QtQuick.Controls
 import qs.config
 import qs.services
 
-Text {
+// Bar brightness control backed by shared Brightness singleton (no duplicate polling).
+Rectangle {
     id: root
     property bool compact: false
-    color: Colors.color(7)
-    font.family: Appearance.fontFamily
-    font.pixelSize: Appearance.fontSize
-    font.weight: Font.Bold
-    text: compact ? "󰃟" : "󰃟 " + percent + "%"
+    property string screenName: ""
 
-    property int percent: 0
+    visible: Brightness.available
+    implicitWidth: label.implicitWidth + 12
+    implicitHeight: 28
+    radius: Appearance.radiusMedium
+    color: mouse.containsMouse ? Colors.surfaceHover : "transparent"
+    scale: mouse.pressed ? 0.92 : 1
 
-    Process {
-        id: getProc
-        command: ["brightnessctl", "-m"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const match = this.text.match(/,(\d+)%,/);
-                if (match)
-                    root.percent = Number(match[1]);
-            }
-        }
-    }
+    Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+    Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
 
-    Timer {
-        interval: 10000
-        running: true
-        repeat: true
-        onTriggered: if (!GameMode.active)
-            getProc.running = true
+    ToolTip.visible: mouse.containsMouse
+    ToolTip.delay: 450
+    ToolTip.text: `Brightness ${Brightness.percent}%`
+
+    Text {
+        id: label
+        anchors.centerIn: parent
+        text: root.compact ? Brightness.icon : `${Brightness.icon} ${Brightness.percent}%`
+        color: Colors.textMain
+        font.family: Appearance.iconFont
+        font.pixelSize: Appearance.iconSize
     }
 
     MouseArea {
+        id: mouse
         anchors.fill: parent
-        anchors.topMargin: -10
-        anchors.bottomMargin: -10
-        onWheel: wheel => {
-            const dir = wheel.angleDelta.y > 0 ? "5%+" : "5%-";
-            Quickshell.execDetached(["brightnessctl", "set", dir]);
-            getProc.running = true;
-        }
+        anchors.topMargin: -6
+        anchors.bottomMargin: -6
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: PanelState.toggle(root.screenName, "home")
+        onWheel: wheel => Brightness.step(wheel.angleDelta.y > 0 ? 5 : -5)
     }
 }

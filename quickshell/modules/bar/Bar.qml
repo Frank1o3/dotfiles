@@ -61,9 +61,6 @@ Scope {
             readonly property bool panelOpen: PanelState.isOpen(modelData.name)
             onPanelOpenChanged: if (panelOpen) autoHideTimer.stop()
 
-            // Keep the layer surface top/left/right anchored. A fourth
-            // (bottom) anchor disables the exclusive-zone reservation, so
-            // tiled windows would start underneath the physical bar.
             anchors { top: true; left: true; right: true }
 
             exclusiveZone: !win.widgetMode && win.barShown
@@ -99,6 +96,12 @@ Scope {
                 onCleared: PanelState.setOpen(win.modelData.name, false)
             }
 
+            Shortcut {
+                enabled: win.panelOpen
+                sequences: ["Escape"]
+                onActivated: PanelState.setOpen(win.modelData.name, false)
+            }
+
             Connections {
                 target: OverlayState
                 function onBarHiddenChanged() {
@@ -119,19 +122,15 @@ Scope {
                 enabled: !OverlayState.barHidden
 
                 transform: Translate { y: (1 - pillRow.reveal) * -12 }
-                Behavior on reveal { NumberAnimation { duration: Appearance.animNormal; easing.type: Easing.OutCubic } }
+                Behavior on reveal { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingStandard } }
 
                 GlassCard {
                     id: barCapsule
                     x: win.widgetMode ? UserSettings.position("bar", 0.5, 0.01).x * Math.max(0, win.width - width) : 14
                     y: win.widgetMode ? UserSettings.position("bar", 0.5, 0.01).y * Math.max(0, win.height - height) : 6
-                    height: win.widgetMode ? parent.height - 10 : parent.height - 12
-                    // Keep the floating pill visually stable when optional
-                    // content (especially tray items or media controls) is
-                    // absent. The spacers below then keep its three groups
-                    // anchored left / center / right instead of bunching up.
+                    height: win.widgetMode ? parent.height - 10 : parent.height - 10
                     width: win.widgetMode
-                        ? Math.min(Math.max(1, win.width - 24), Math.max(barContent.implicitWidth + 30, 680))
+                        ? Math.min(Math.max(1, win.width - 24), Math.max(barContent.implicitWidth + 32, 720))
                         : Math.max(1, win.width - 28)
                     transform: Scale {
                         origin.x: win.widgetMode ? 0 : barCapsule.width / 2
@@ -140,8 +139,8 @@ Scope {
                         yScale: win.barScale
                     }
                     cardRadius: win.widgetMode ? height / 2 : Appearance.radiusLarge
-                    surfaceOpacity: win.widgetMode ? Appearance.surfaceOpacity : 0.84
-                    borderColor: Colors.outline
+                    surfaceOpacity: win.widgetMode ? Appearance.surfaceOpacity : Appearance.barOpacity
+                    borderColor: win.panelOpen ? Colors.outlineStrong : Colors.outline
                     borderWidth: 1
                     shadowRadius: win.widgetMode ? Appearance.shadowRadiusMedium : Appearance.shadowRadiusSmall
                     shadowOffset: Appearance.shadowOffsetSmall
@@ -172,7 +171,7 @@ Scope {
                         width: 18; height: 18; radius: 5
                         anchors.right: parent.right; anchors.bottom: parent.bottom
                         color: Colors.accentColor
-                        Text { anchors.centerIn: parent; text: "↘"; color: Colors.background; font.pixelSize: 12 }
+                        Text { anchors.centerIn: parent; text: "↘"; color: Colors.accentForeground; font.pixelSize: 12 }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.SizeFDiagCursor
@@ -195,66 +194,85 @@ Scope {
                     RowLayout {
                         id: barContent
                         anchors.fill: parent
-                        anchors.leftMargin: win.widgetMode ? 13 : 28
-                        anchors.rightMargin: win.widgetMode ? 13 : 28
-                        spacing: 12
+                        anchors.leftMargin: win.widgetMode ? 12 : 16
+                        anchors.rightMargin: win.widgetMode ? 12 : 14
+                        spacing: 10
 
-                        Workspaces {
-                            id: workspacesContent
-                        }
-
-                        Rectangle {
-                            Layout.preferredWidth: 1
-                            Layout.preferredHeight: 20
-                            color: Colors.divider
-                        }
+                        Workspaces { id: workspacesContent }
 
                         Item { Layout.fillWidth: true }
 
                         RowLayout {
                             id: centerContent
-                            spacing: 10
+                            spacing: 8
 
-                            MediaPill { id: mediaWidget }
-
-                            Rectangle {
-                                visible: mediaWidget.visible
-                                Layout.preferredWidth: 1
-                                Layout.preferredHeight: 14
-                                color: Colors.divider
+                            MediaPill {
+                                id: mediaWidget
+                                screenName: win.modelData.name
                             }
 
+                            Clock {
+                                id: clockWidget
+                                screenName: win.modelData.name
+                            }
                         }
 
                         Item { Layout.fillWidth: true }
 
-                        Rectangle {
-                            Layout.preferredWidth: 1
-                            Layout.preferredHeight: 20
-                            color: Colors.divider
-                        }
-
                         RowLayout {
                             id: statusContent
-                            spacing: 8
+                            spacing: 3
 
-                            Volume { id: volumeWidget; compact: true }
-                            Backlight { id: backlightWidget; compact: true }
-                            Battery { id: batteryWidget; compact: true }
-                            Network { id: networkWidget; compact: true }
+                            // Subtle active Game Mode badge
+                            Rectangle {
+                                visible: GameMode.active
+                                Layout.preferredWidth: 8
+                                Layout.preferredHeight: 8
+                                Layout.rightMargin: 5
+                                radius: 4
+                                color: Colors.warning
+                                ToolTip.visible: gmHover.hovered
+                                ToolTip.text: "Game Mode active"
+                                HoverHandler { id: gmHover }
+                            }
+
+                            Volume {
+                                id: volumeWidget
+                                compact: true
+                                screenName: win.modelData.name
+                            }
+                            Backlight {
+                                id: backlightWidget
+                                compact: true
+                                screenName: win.modelData.name
+                            }
+                            Battery {
+                                id: batteryWidget
+                                compact: true
+                            }
+                            Network {
+                                id: networkWidget
+                                compact: true
+                                screenName: win.modelData.name
+                            }
 
                             Rectangle {
                                 Layout.preferredWidth: 1
-                                Layout.preferredHeight: 14
+                                Layout.preferredHeight: 16
+                                Layout.leftMargin: 4
+                                Layout.rightMargin: 4
                                 color: Colors.divider
                             }
 
                             NotificationBell {
                                 id: notificationWidget
                                 panelOpen: win.panelOpen
-                                onTogglePanel: PanelState.toggle(win.modelData.name)
+                                onTogglePanel: PanelState.toggle(win.modelData.name, "notifications")
+                                onToggleDnd: Notifications.toggleDnd()
                             }
+
                             Tray { id: trayWidget }
+
                             Rectangle {
                                 id: expandButton
                                 Layout.preferredWidth: 30
@@ -262,21 +280,30 @@ Scope {
                                 radius: Appearance.radiusMedium
                                 color: win.panelOpen
                                     ? Colors.accentSurface
-                                    : expandClickArea.containsMouse ? Colors.surfaceHover : "transparent"
+                                    : (expandClickArea.containsMouse ? Colors.surfaceHover : "transparent")
                                 border.width: win.panelOpen ? 1 : 0
                                 border.color: Colors.accentOutline
+                                scale: expandClickArea.pressed ? 0.92 : 1
+
+                                Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+                                Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: win.panelOpen ? "󰅁" : "󰅀"
-                                    color: win.panelOpen ? Colors.color(4) : Colors.textMuted
+                                    text: "󰅀"
+                                    color: win.panelOpen ? Colors.accentColor : Colors.textMuted
                                     font.family: Appearance.iconFont
-                                    font.pixelSize: 18
+                                    font.pixelSize: Appearance.iconSizeLarge
+                                    rotation: win.panelOpen ? 180 : 0
+                                    Behavior on rotation { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
+                                    Behavior on color { ColorAnimation { duration: Appearance.animFast } }
                                 }
 
                                 MouseArea {
                                     id: expandClickArea
                                     anchors.fill: parent
+                                    anchors.topMargin: -6
+                                    anchors.bottomMargin: -6
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: PanelState.toggle(win.modelData.name, "home")
@@ -284,77 +311,61 @@ Scope {
                             }
                         }
                     }
-
-                    Rectangle {
-                        visible: !win.widgetMode
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 1
-                        color: Colors.outline
-                    }
                 }
-
             }
 
             // ---------------- Control Center dropdown ----------------
             Item {
                 id: dropdownHost
                 anchors.top: pillRow.bottom
-                anchors.topMargin: win.widgetMode ? 8 : 0
-                anchors.left: win.widgetMode ? undefined : parent.left
-                anchors.horizontalCenter: win.widgetMode ? parent.horizontalCenter : undefined
-                width: win.widgetMode ? Math.min(960, parent.width - 24) : parent.width
-                height: win.panelOpen && !OverlayState.barHidden ? bg.implicitHeight : 0
+                anchors.topMargin: win.widgetMode ? 8 : 4
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: win.widgetMode ? Math.min(940, parent.width - 28) : Math.min(1020, parent.width - 28)
+                height: win.panelOpen && !OverlayState.barHidden ? bg.implicitHeight + 18 : 0
                 clip: true
 
                 Behavior on height {
                     NumberAnimation {
-                        duration: Appearance.animSlow
-                        easing.type: Easing.OutExpo
+                        duration: win.panelOpen ? Appearance.animSlow : Appearance.animNormal
+                        easing.type: win.panelOpen ? Appearance.easingEmphasized : Appearance.easingStandard
                     }
                 }
 
                 GlassCard {
                     id: bg
-                    width: parent.width
-                    implicitHeight: Math.min(content.implicitHeight + 36, Math.max(320, win.screen.height - Appearance.barHeight - 28))
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 2
+                    width: parent.width - 12
+                    implicitHeight: Math.min(content.implicitHeight + 36, Math.max(360, win.screen.height - Appearance.barHeight - 40))
                     height: implicitHeight
 
-                    cardRadius: Appearance.radiusLarge
-
+                    cardRadius: Appearance.radiusLarge + 2
                     surfaceOpacity: Appearance.panelOpacity
+                    borderColor: Colors.outlineStrong
                     shadowRadius: Appearance.shadowRadiusLarge
-                    shadowOffset: Appearance.shadowOffsetLarge
+                    shadowOffset: Appearance.shadowOffsetMedium
 
-                    // Pop‑out scaling & fade
+                    opacity: win.panelOpen && !OverlayState.barHidden ? 1 : 0
                     transform: Scale {
-                        id: popScale
                         origin.x: bg.width / 2
                         origin.y: 0
-                        xScale: win.panelOpen ? 1 : 0.85
-                        yScale: win.panelOpen ? 1 : 0.85
+                        xScale: win.panelOpen ? 1 : 0.94
+                        yScale: win.panelOpen ? 1 : 0.92
+                        Behavior on xScale { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
+                        Behavior on yScale { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
                     }
-                    opacity: win.panelOpen && !OverlayState.barHidden ? 1 : 0
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: Appearance.animFast
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                    Behavior on transform {
-                        NumberAnimation {
-                            duration: Appearance.animNormal
-                            easing.type: Easing.OutExpo
+                            duration: win.panelOpen ? Appearance.animFast : Appearance.animInstant
+                            easing.type: Appearance.easingStandard
                         }
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                    }
+                    // Absorb clicks so clicking inside doesn't clear focus grab unexpectedly
+                    MouseArea { anchors.fill: parent }
 
-                    // Content with staggered fade‑in
                     ScrollView {
                         id: panelScroll
                         anchors.fill: parent
@@ -367,10 +378,11 @@ Scope {
                             width: panelScroll.availableWidth
                             panelOpen: win.panelOpen
                             opacity: win.panelOpen ? 1 : 0
-
-                            Behavior on opacity {
-                                NumberAnimation { duration: Appearance.animFast }
+                            transform: Translate {
+                                y: win.panelOpen ? 0 : -6
+                                Behavior on y { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
                             }
+                            Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Appearance.easingStandard } }
                         }
                     }
                 }

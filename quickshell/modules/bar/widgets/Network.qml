@@ -1,46 +1,51 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
+import QtQuick.Controls
 import qs.config
 import qs.services
 
-Text {
+// Bar network indicator backed by native Net singleton (zero nmcli polling).
+// Left-click opens the built-in Wi-Fi page; right-click toggles Wi-Fi.
+Rectangle {
     id: root
     property bool compact: false
-    color: connected ? Colors.color(5) : Colors.color(1)
-    font.family: Appearance.fontFamily
-    font.pixelSize: Appearance.fontSize
-    font.weight: Font.Bold
-    text: compact ? (connected ? (isWifi ? "󰖩" : "󰈀") : "󰖪") : (connected ? (isWifi ? "󰖩" : "󰈀") : "󰖪 Offline")
+    property string screenName: ""
 
-    property bool connected: false
-    property bool isWifi: false
+    implicitWidth: label.implicitWidth + 12
+    implicitHeight: 28
+    radius: Appearance.radiusMedium
+    color: mouse.containsMouse ? Colors.surfaceHover : "transparent"
+    scale: mouse.pressed ? 0.92 : 1
 
-    Process {
-        id: proc
-        command: ["sh", "-c", "nmcli -t -f TYPE,STATE dev | grep -E ':connected$' | head -n1"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const line = this.text.trim();
-                root.connected = line.length > 0;
-                root.isWifi = line.startsWith("wifi");
-            }
-        }
-    }
+    Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+    Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
 
-    Timer {
-        interval: 10000
-        running: true
-        repeat: true
-        onTriggered: if (!GameMode.active)
-            proc.running = true
+    ToolTip.visible: mouse.containsMouse
+    ToolTip.delay: 450
+    ToolTip.text: Net.statusText
+
+    Text {
+        id: label
+        anchors.centerIn: parent
+        color: Net.connected ? Colors.textMain : (Net.wifiEnabled ? Colors.textMuted : Colors.textDim)
+        font.family: Appearance.iconFont
+        font.pixelSize: Appearance.iconSize
+        text: root.compact ? Net.icon : `${Net.icon} ${Net.statusText}`
+        Behavior on color { ColorAnimation { duration: Appearance.animFast } }
     }
 
     MouseArea {
+        id: mouse
         anchors.fill: parent
-        anchors.topMargin: -10
-        anchors.bottomMargin: -10
-        onClicked: Qt.callLater(() => Quickshell.execDetached(["nm-connection-editor"]))
+        anchors.topMargin: -6
+        anchors.bottomMargin: -6
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape: Qt.PointingHandCursor
+        onClicked: event => {
+            if (event.button === Qt.RightButton)
+                Net.toggleWifi();
+            else
+                PanelState.toggle(root.screenName, "wifi");
+        }
     }
 }

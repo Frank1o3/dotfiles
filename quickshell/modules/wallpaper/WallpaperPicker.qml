@@ -24,6 +24,12 @@ Scope {
 
     onMappedChanged: OverlayState.wallpaperPickerMapped = mapped
 
+    Connections {
+        target: OverlayState
+        function onWallpaperToggleRequested() { root.toggle(); }
+        function onWallpaperCloseRequested() { root.hide(); }
+    }
+
     readonly property var filteredWallpapers: {
         if (!searchQuery.trim()) return wallpapers;
         const q = searchQuery.toLowerCase().trim();
@@ -53,8 +59,8 @@ Scope {
 
     IpcHandler {
         target: "wallpaper"
-        function toggle(): void { root.toggle(); }
-        function open(): void { root.show(); }
+        function toggle(): void { OverlayState.toggleWallpaper(); }
+        function open(): void { if (!root.open) OverlayState.toggleWallpaper(); }
         function close(): void { root.hide(); }
     }
 
@@ -78,6 +84,9 @@ Scope {
         id: applyProc
         property string path: ""
         command: ["sh", Quickshell.env("HOME") + "/.config/hypr/scripts/set-wallpaper.sh", path]
+        onExited: {
+            if (root.applying) applyDoneTimer.restart();
+        }
     }
 
     function apply(path) {
@@ -86,12 +95,11 @@ Scope {
         root.applying = true;
         applyProc.path = path;
         applyProc.running = true;
-        applyDoneTimer.restart();
     }
 
     Timer {
         id: applyDoneTimer
-        interval: 1400
+        interval: 350
         repeat: false
         onTriggered: {
             root.applying = false;
@@ -111,6 +119,8 @@ Scope {
 
     PanelWindow {
         id: win
+        readonly property string focusedName: Hyprland.focusedMonitor?.name ?? ""
+        screen: Quickshell.screens.find(s => s.name === focusedName) ?? Quickshell.screens[0]
         visible: root.mapped
         color: "transparent"
         exclusiveZone: 0
@@ -202,110 +212,76 @@ Scope {
                     RowLayout {
                         id: toolbar
                         Layout.fillWidth: true
-                        spacing: 12
+                        spacing: 10
 
-                        Text {
-                            text: "▣  WALLPAPER GALLERY"
-                            color: Colors.foreground
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Bold
-                            font.letterSpacing: 0.7
+                        SectionLabel {
+                            icon: "󰸉"
+                            text: "Wallpaper Gallery"
                         }
 
                         Item { Layout.fillWidth: true }
 
-                        RowLayout {
-                            spacing: 4
-                            Rectangle {
-                                Layout.preferredWidth: 48
-                                Layout.preferredHeight: 32
-                                radius: 10
-                                color: root.viewMode === "grid" ? Colors.accentSurface : Colors.surfaceSubtle
-                                Text { anchors.centerIn: parent; text: "Grid"; color: Colors.foreground; font.family: Appearance.fontFamily; font.pixelSize: Appearance.fontSizeSmall }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.viewMode = "grid";
-                                        Qt.callLater(() => wallpaperGrid.forceActiveFocus());
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                Layout.preferredWidth: 52
-                                Layout.preferredHeight: 32
-                                radius: 10
-                                color: root.viewMode === "shelf" ? Colors.accentSurface : Colors.surfaceSubtle
-                                Text { anchors.centerIn: parent; text: "Shelf"; color: Colors.foreground; font.family: Appearance.fontFamily; font.pixelSize: Appearance.fontSizeSmall }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.viewMode = "shelf";
-                                        Qt.callLater(() => carousel.forceActiveFocus());
-                                    }
-                                }
-                            }
-                        }
-
+                        // Segmented Shelf / Grid toggle with sliding pill
                         Rectangle {
-                            Layout.preferredWidth: 38
-                            Layout.preferredHeight: 32
-                            radius: 16
-                            color: randomMouse.containsMouse ? Colors.surfaceHover : Colors.surfaceSubtle
-                            Text { anchors.centerIn: parent; text: "⤨"; color: Colors.foreground; font.pixelSize: 17 }
-                            MouseArea {
-                                id: randomMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.selectRandom()
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.preferredWidth: 250
+                            id: viewSwitch
+                            Layout.preferredWidth: 112
                             Layout.preferredHeight: 34
                             radius: 17
-                            color: Colors.surfaceRaised
+                            color: Colors.surfaceSubtle
                             border.width: 1
-                            border.color: searchInput.activeFocus ? Colors.accentOutline : Colors.outline
+                            border.color: Colors.outline
 
-                            RowLayout {
+                            Rectangle {
+                                y: 3
+                                x: root.viewMode === "shelf" ? 3 : 55
+                                width: 54
+                                height: 28
+                                radius: 14
+                                color: Colors.accentSurface
+                                border.width: 1
+                                border.color: Colors.accentOutline
+                                Behavior on x { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
+                            }
+
+                            Row {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 12
-                                spacing: 8
-                                Text { text: "⌕"; color: Colors.color(7); font.pixelSize: 16 }
+                                anchors.margins: 3
 
                                 Item {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-
-                                    TextInput {
-                                        id: searchInput
-                                        anchors.fill: parent
-                                        verticalAlignment: TextInput.AlignVCenter
-                                        font.family: Appearance.fontFamily
-                                        font.pixelSize: 12
-                                        color: Colors.foreground
-                                        clip: true
-                                        onTextChanged: {
-                                            root.searchQuery = text;
-                                            Qt.callLater(() => carousel.currentIndex = root.filteredWallpapers.length > 0 ? 0 : -1);
-                                        }
-                                        Keys.onReturnPressed: if (carousel.currentItem) root.apply(carousel.currentItem.modelData.path)
-                                        Keys.onEnterPressed: if (carousel.currentItem) root.apply(carousel.currentItem.modelData.path)
-                                    }
+                                    width: 53; height: 28
                                     Text {
-                                        anchors.fill: parent
-                                        verticalAlignment: Text.AlignVCenter
-                                        visible: !searchInput.text && !searchInput.activeFocus
-                                        text: "Filter wallpapers..."
-                                        color: Colors.textDim
+                                        anchors.centerIn: parent
+                                        text: "Shelf"
+                                        color: root.viewMode === "shelf" ? Colors.accentColor : Colors.textMuted
                                         font.family: Appearance.fontFamily
-                                        font.pixelSize: 12
+                                        font.pixelSize: Appearance.fontSizeSmall
+                                        font.weight: root.viewMode === "shelf" ? Font.DemiBold : Font.Medium
+                                    }
+                                    StateLayer {
+                                        anchors.fill: parent; radius: 14
+                                        onClicked: {
+                                            root.viewMode = "shelf";
+                                            Qt.callLater(() => carousel.forceActiveFocus());
+                                        }
+                                    }
+                                }
+
+                                Item {
+                                    width: 53; height: 28
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Grid"
+                                        color: root.viewMode === "grid" ? Colors.accentColor : Colors.textMuted
+                                        font.family: Appearance.fontFamily
+                                        font.pixelSize: Appearance.fontSizeSmall
+                                        font.weight: root.viewMode === "grid" ? Font.DemiBold : Font.Medium
+                                    }
+                                    StateLayer {
+                                        anchors.fill: parent; radius: 14
+                                        onClicked: {
+                                            root.viewMode = "grid";
+                                            Qt.callLater(() => wallpaperGrid.forceActiveFocus());
+                                        }
                                     }
                                 }
                             }
@@ -315,15 +291,38 @@ Scope {
                             Layout.preferredWidth: 34
                             Layout.preferredHeight: 34
                             radius: 17
-                            color: closeMouse.containsMouse ? Colors.surfaceHover : Colors.surfaceSubtle
-                            Text { anchors.centerIn: parent; text: "✕"; color: Colors.foreground; font.pixelSize: 13; font.bold: true }
-                            MouseArea {
-                                id: closeMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.hide()
+                            color: Colors.surfaceSubtle
+                            border.width: 1
+                            border.color: Colors.outline
+                            ToolTip.visible: randomState.hovered
+                            ToolTip.delay: 400
+                            ToolTip.text: "Pick random wallpaper"
+                            Text { anchors.centerIn: parent; text: "󰒟"; color: Colors.foregroundColor; font.family: Appearance.iconFont; font.pixelSize: Appearance.iconSize }
+                            StateLayer { id: randomState; anchors.fill: parent; radius: 17; onClicked: root.selectRandom() }
+                        }
+
+                        GlassSearchField {
+                            id: searchInput
+                            Layout.preferredWidth: 250
+                            Layout.preferredHeight: 34
+                            placeholderText: "Filter wallpapers…"
+                            onTextChanged: {
+                                root.searchQuery = text;
+                                Qt.callLater(() => carousel.currentIndex = root.filteredWallpapers.length > 0 ? 0 : -1);
                             }
+                            Keys.onReturnPressed: if (carousel.currentItem) root.apply(carousel.currentItem.modelData.path)
+                            Keys.onEnterPressed: if (carousel.currentItem) root.apply(carousel.currentItem.modelData.path)
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 17
+                            color: Colors.surfaceSubtle
+                            border.width: 1
+                            border.color: Colors.outline
+                            Text { anchors.centerIn: parent; text: "󰅖"; color: Colors.foregroundColor; font.family: Appearance.iconFont; font.pixelSize: 13 }
+                            StateLayer { anchors.fill: parent; radius: 17; onClicked: root.hide() }
                         }
                     }
 
@@ -562,7 +561,7 @@ Scope {
                             spacing: 12
                             Text {
                                 text: carousel.currentIndex >= 0 ? `${carousel.currentIndex + 1} / ${root.filteredWallpapers.length}` : "Try another search"
-                                color: Colors.color(7)
+                                color: Colors.textMuted
                                 font.family: Appearance.monoFont
                                 font.pixelSize: 10
                             }
@@ -570,7 +569,7 @@ Scope {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 text: root.viewMode === "shelf" ? "← → browse   ·   Enter apply   ·   Esc close" : "Select a thumbnail to apply   ·   Esc close"
-                                color: Colors.color(7)
+                                color: Colors.textMuted
                                 font.family: Appearance.fontFamily
                                 font.pixelSize: 10
                             }

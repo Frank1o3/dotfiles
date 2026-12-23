@@ -1,51 +1,79 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Services.Mpris
 import qs.config
 import qs.config.components
 import qs.services
 
-RowLayout {
+Rectangle {
     id: root
-    spacing: 8
-    visible: player !== null && player.playbackState === MprisPlaybackState.Playing
+    property string screenName: ""
 
-    readonly property MprisPlayer player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
-    readonly property string title: player?.trackTitle ?? ""
-    readonly property string artist: player?.trackArtist ?? ""
+    readonly property bool shown: Media.hasPlayer && Media.activePlaying
+    visible: width > 0.5
+    clip: true
 
-    Text {
-        text: root.player?.playbackState === MprisPlaybackState.Playing ? "󰏤" : "󰐊"
-        color: Colors.color(4)
-        font.family: Appearance.iconFont
-        font.pixelSize: 13
-        font.bold: true
+    Layout.preferredWidth: shown ? Math.min(240, content.implicitWidth + 18) : 0
+    Layout.preferredHeight: 28
+    radius: 14
+    color: mediaHover.hovered ? Colors.surfaceHover : Colors.surfaceSubtle
+    border.width: 1
+    border.color: mediaHover.hovered ? Colors.outlineStrong : Colors.outline
+    opacity: shown ? 1 : 0
 
-        MouseArea {
-            anchors.fill: parent
-            anchors.topMargin: -10
-            anchors.bottomMargin: -10
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.player?.togglePlaying()
+    Behavior on Layout.preferredWidth { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
+    Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Appearance.easingStandard } }
+    Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+    Behavior on border.color { ColorAnimation { duration: Appearance.animFast } }
+
+    RowLayout {
+        id: content
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.left: parent.left
+        anchors.leftMargin: 9
+        spacing: 7
+
+        Text {
+            text: Media.activePlaying ? "󰏤" : "󰐊"
+            color: Colors.accentColor
+            font.family: Appearance.iconFont
+            font.pixelSize: Appearance.iconSizeSmall
+            scale: playMouse.pressed ? 0.85 : 1
+            Behavior on scale { NumberAnimation { duration: Appearance.animInstant } }
+
+            MouseArea {
+                id: playMouse
+                anchors.fill: parent
+                anchors.margins: -6
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Media.togglePlaying()
+            }
+        }
+
+        Text {
+            text: (Media.artist ? Media.artist + " – " : "") + (Media.title || Media.identity)
+            color: Colors.textMain
+            font.family: Appearance.fontFamily
+            font.pixelSize: Appearance.fontSizeSmall + 1
+            font.weight: Font.Medium
+            elide: Text.ElideRight
+            Layout.maximumWidth: 148
+
+            MouseArea {
+                anchors.fill: parent
+                anchors.topMargin: -6
+                anchors.bottomMargin: -6
+                cursorShape: Qt.PointingHandCursor
+                onClicked: PanelState.toggle(root.screenName, "audio")
+            }
+        }
+
+        CavaVisualizer {
+            barCount: 6
+            maxHeight: 13
+            barWidth: 2
+            barColor: Colors.accentColor
         }
     }
 
-    Text {
-        id: titleText
-        text: (root.artist ? root.artist + " - " : "") + root.title
-        color: Colors.textMain
-        font.family: Appearance.fontFamily
-        font.pixelSize: 12
-        font.weight: Font.Medium
-        elide: Text.ElideRight
-        Layout.maximumWidth: 160
-    }
-
-    CavaVisualizer {
-        barCount: 8
-        maxHeight: 14
-        barWidth: 2
-        barColor: Colors.color(4)
-    }
+    HoverHandler { id: mediaHover }
 }

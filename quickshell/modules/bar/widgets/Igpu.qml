@@ -2,12 +2,23 @@ import QtQuick
 import qs.config
 import qs.services
 
-Text {
+Rectangle {
     id: root
     readonly property int usage: SysMonitor.igpuUsage
-    color: Colors.color(1)
-    font.family: Appearance.fontFamily
-    font.pixelSize: Appearance.fontSize
-    font.weight: Font.Bold
-    text: "󰢮 " + (usage >= 0 ? usage + "%" : "--")
+
+    visible: usage >= 0
+    implicitWidth: label.implicitWidth + 12
+    implicitHeight: 28
+    radius: Appearance.radiusMedium
+    color: "transparent"
+
+    Text {
+        id: label
+        anchors.centerIn: parent
+        color: root.usage >= 85 ? Colors.warning : Colors.textMain
+        font.family: Appearance.iconFont
+        font.pixelSize: Appearance.iconSize
+        text: `󰢮 ${root.usage}%`
+        Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+    }
 }

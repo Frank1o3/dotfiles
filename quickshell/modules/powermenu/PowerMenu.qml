@@ -4,9 +4,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
-
-import qs.config.components
 import qs.config
+import qs.config.components
 
 Scope {
     id: root
@@ -18,7 +17,14 @@ Scope {
 
     onMappedChanged: OverlayState.powerMenuMapped = mapped
 
+    Connections {
+        target: OverlayState
+        function onPowerMenuToggleRequested() { root.toggle(); }
+        function onPowerMenuCloseRequested() { root.hide(); }
+    }
+
     function show() {
+        closeTimer.stop();
         selected = 0;
         armedCommand = "";
         mapped = true;
@@ -27,7 +33,7 @@ Scope {
     }
     function hide() {
         open = false;
-        closeTimer.start();
+        closeTimer.restart();
     }
     function toggle() {
         open ? hide() : show();
@@ -47,23 +53,13 @@ Scope {
 
     IpcHandler {
         target: "powermenu"
-        function toggle(): void {
-            root.toggle();
-        }
-        function open(): void {
-            root.show();
-        }
-        function close(): void {
-            root.hide();
-        }
+        function toggle(): void { OverlayState.togglePowerMenu(); }
+        function open(): void { if (!root.open) OverlayState.togglePowerMenu(); }
+        function close(): void { root.hide(); }
     }
 
-    Process {
-        id: notifyProc
-    }
-    Process {
-        id: actionProc
-    }
+    Process { id: notifyProc }
+    Process { id: actionProc }
 
     function runAction(cmd, notifyTitle, notifyBody, confirm) {
         if (confirm && root.armedCommand !== cmd) {
@@ -81,33 +77,36 @@ Scope {
 
     function activateSelected() {
         switch (selected) {
-        case 0: runAction("qs ipc call lockscreen lock || hyprlock || swaylock || loginctl lock-session", "Locking", "Screen locked", false); break;
+        case 0: root.hide(); OverlayState.lock(); break;
         case 1: runAction("systemctl suspend", "Sleeping", "System suspending", false); break;
         case 2: runAction("systemctl hibernate", "Hibernating", "System hibernating", true); break;
         case 3: runAction("systemctl reboot", "Rebooting", "System restarting", true); break;
         case 4: runAction("systemctl poweroff", "Shutting down", "System powering off", true); break;
-        case 5: runAction("loginctl terminate-user \"$USER\"", "Signing out", "Ending Hyprland session...", true); break;
+        case 5: runAction("loginctl terminate-user \"$USER\"", "Signing out", "Ending Hyprland session…", true); break;
         }
     }
 
     PanelWindow {
         id: win
+        readonly property string focusedName: Hyprland.focusedMonitor?.name ?? ""
+        screen: Quickshell.screens.find(s => s.name === focusedName) ?? Quickshell.screens[0]
         visible: root.mapped
         color: "transparent"
         exclusiveZone: 0
         WlrLayershell.namespace: "quickshell:powermenu"
-
-        anchors {
-            top: true
-            bottom: true
-            left: true
-            right: true
-        }
+        anchors { top: true; bottom: true; left: true; right: true }
 
         HyprlandFocusGrab {
             windows: [win]
             active: root.open
             onCleared: root.hide()
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: Colors.scrim
+            opacity: root.open ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Appearance.animFast; easing.type: Appearance.easingStandard } }
         }
 
         MouseArea {
@@ -135,53 +134,43 @@ Scope {
             GlassCard {
                 id: card
                 anchors.centerIn: parent
-                width: 380
-                height: 300
-                cardRadius: Appearance.radiusLarge
+                width: 400
+                height: 308
+                cardRadius: Appearance.radiusLarge + 2
                 surfaceOpacity: Appearance.panelOpacity
-                shadowRadius: Appearance.shadowRadiusMedium
-                shadowOffset: Appearance.shadowOffsetMedium
+                borderColor: Colors.outlineStrong
+                shadowRadius: Appearance.shadowRadiusLarge
+                shadowOffset: Appearance.shadowOffsetLarge
 
                 opacity: root.open ? 1 : 0
                 transformOrigin: Item.Center
-                scale: root.open ? 1 : 0.9
+                scale: root.open ? 1 : 0.92
 
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Appearance.animNormal
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.05
-                    }
-                }
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Appearance.animFast
-                    }
-                }
+                Behavior on scale { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingPop; easing.overshoot: 1.04 } }
+                Behavior on opacity { NumberAnimation { duration: Appearance.animFast } }
 
-                MouseArea {
-                    anchors.fill: parent
-                } // eat clicks so the card doesn't close itself
+                MouseArea { anchors.fill: parent }
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 20
-                    spacing: 16
+                    anchors.margins: 22
+                    spacing: 14
 
-                    Text {
-                        text: "⏻  Power Menu"
-                        color: Colors.foreground
-                        font.family: Appearance.fontFamily
-                        font.pixelSize: 18
-                        font.bold: true
-                        font.weight: Font.Bold
-                    }
-
-                    Text {
-                        text: "Arrow keys or 1–6 choose · Enter activates · Esc closes"
-                        color: Colors.color(7)
-                        font.family: Appearance.fontFamily
-                        font.pixelSize: Appearance.fontSizeSmall
+                    ColumnLayout {
+                        spacing: 3
+                        Text {
+                            text: "Power Menu"
+                            color: Colors.foregroundColor
+                            font.family: Appearance.fontFamily
+                            font.pixelSize: Appearance.fontSizeTitle - 1
+                            font.weight: Font.Bold
+                        }
+                        Text {
+                            text: "Arrows or 1–6 choose · Enter activates · Esc closes"
+                            color: Colors.textMuted
+                            font.family: Appearance.fontFamily
+                            font.pixelSize: Appearance.fontSizeSmall
+                        }
                     }
 
                     GridLayout {
@@ -192,44 +181,46 @@ Scope {
                         Layout.fillHeight: true
 
                         GlassButton {
-                            Layout.fillWidth: true
-                            icon: "󰌾"
-                            text: "Lock"
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            icon: "󰌾"; text: "Lock"
                             accent: root.selected === 0
                             onClicked: { root.selected = 0; root.activateSelected() }
                         }
                         GlassButton {
-                            Layout.fillWidth: true
-                            icon: "󰤄"
-                            text: "Sleep"
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            icon: "󰤄"; text: "Sleep"
                             accent: root.selected === 1
                             onClicked: { root.selected = 1; root.activateSelected() }
                         }
                         GlassButton {
-                            Layout.fillWidth: true
+                            Layout.fillWidth: true; Layout.fillHeight: true
                             icon: "󰋊"
-                            text: root.armedCommand === "systemctl hibernate" ? "Confirm hibernate" : "Hibernate"
+                            text: root.armedCommand === "systemctl hibernate" ? "Confirm?" : "Hibernate"
+                            danger: root.armedCommand === "systemctl hibernate"
                             accent: root.selected === 2
                             onClicked: { root.selected = 2; root.activateSelected() }
                         }
                         GlassButton {
-                            Layout.fillWidth: true
+                            Layout.fillWidth: true; Layout.fillHeight: true
                             icon: "󰜉"
-                            text: root.armedCommand === "systemctl reboot" ? "Confirm reboot" : "Reboot"
+                            text: root.armedCommand === "systemctl reboot" ? "Confirm?" : "Reboot"
+                            danger: root.armedCommand === "systemctl reboot"
                             accent: root.selected === 3
                             onClicked: { root.selected = 3; root.activateSelected() }
                         }
                         GlassButton {
-                            Layout.fillWidth: true
+                            Layout.fillWidth: true; Layout.fillHeight: true
                             icon: "󰐥"
+                            text: root.armedCommand === "systemctl poweroff" ? "Confirm?" : "Shutdown"
+                            danger: root.armedCommand === "systemctl poweroff"
                             accent: root.selected === 4
-                            text: root.armedCommand === "systemctl poweroff" ? "Confirm shutdown" : "Shutdown"
                             onClicked: { root.selected = 4; root.activateSelected() }
                         }
                         GlassButton {
-                            Layout.fillWidth: true
+                            Layout.fillWidth: true; Layout.fillHeight: true
                             icon: "󰍃"
-                            text: root.armedCommand === "loginctl terminate-user \"$USER\"" ? "Confirm sign out" : "Sign Out"
+                            text: root.armedCommand === "loginctl terminate-user \"$USER\"" ? "Confirm?" : "Sign Out"
+                            danger: root.armedCommand === "loginctl terminate-user \"$USER\""
                             accent: root.selected === 5
                             onClicked: { root.selected = 5; root.activateSelected() }
                         }

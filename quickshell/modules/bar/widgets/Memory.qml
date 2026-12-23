@@ -1,37 +1,23 @@
 import QtQuick
-import Quickshell.Io
 import qs.config
 import qs.services
 
-Text {
+Rectangle {
     id: root
-    color: Colors.color(4)
-    font.family: Appearance.fontFamily
-    font.pixelSize: Appearance.fontSize
-    font.weight: Font.Bold
-    text: "󰘚 " + percent + "%"
+    readonly property int percent: SysMonitor.memoryUsage
 
-    property int percent: 0
+    implicitWidth: label.implicitWidth + 12
+    implicitHeight: 28
+    radius: Appearance.radiusMedium
+    color: "transparent"
 
-    Process {
-        id: proc
-        command: ["sh", "-c", "grep -E '^(MemTotal|MemAvailable):' /proc/meminfo"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = this.text.trim().split("\n");
-                const total = Number(lines[0].match(/\d+/)[0]);
-                const avail = Number(lines[1].match(/\d+/)[0]);
-                root.percent = Math.round((1 - avail / total) * 100);
-            }
-        }
-    }
-
-    Timer {
-        interval: 10000
-        running: true
-        repeat: true
-        onTriggered: if (!GameMode.active)
-            proc.running = true
+    Text {
+        id: label
+        anchors.centerIn: parent
+        color: root.percent >= 85 ? Colors.danger : (root.percent >= 70 ? Colors.warning : Colors.textMain)
+        font.family: Appearance.iconFont
+        font.pixelSize: Appearance.iconSize
+        text: `󰘚 ${root.percent}%`
+        Behavior on color { ColorAnimation { duration: Appearance.animFast } }
     }
 }

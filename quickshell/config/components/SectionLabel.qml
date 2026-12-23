@@ -5,23 +5,24 @@ Row {
     id: root
     property string icon: ""
     property string text: ""
-    spacing: 8
+    spacing: 7
 
     Text {
         visible: root.icon.length > 0
+        anchors.verticalCenter: parent.verticalCenter
         text: root.icon
-        color: Colors.color(4)
+        color: Colors.accentColor
         font.family: Appearance.iconFont
-        font.pixelSize: 13
+        font.pixelSize: Appearance.iconSizeSmall
     }
     Text {
+        anchors.verticalCenter: parent.verticalCenter
         text: root.text
-        color: Colors.color(7)
+        color: Colors.textDim
         font.family: Appearance.fontFamily
-        font.pixelSize: 11
-        font.weight: Font.DemiBold
+        font.pixelSize: Appearance.fontSizeXSmall
+        font.weight: Font.Bold
         font.capitalization: Font.AllUppercase
-        font.letterSpacing: 0.8
-        opacity: 0.85
+        font.letterSpacing: 0.9
     }
 }

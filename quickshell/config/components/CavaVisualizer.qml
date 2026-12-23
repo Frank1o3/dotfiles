@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import qs.config
 import qs.services
 
@@ -10,7 +9,7 @@ Row {
     property int barCount: 8
     property int maxHeight: 18
     property int barWidth: 3
-    property color barColor: Colors.color(4)
+    property color barColor: Colors.accentColor
     property bool active: Cava.isPlaying && !GameMode.active
 
     Repeater {
@@ -22,7 +21,7 @@ Row {
 
             readonly property real targetHeight: {
                 if (!root.active) return 3;
-                const val = Cava.values[index] || 10;
+                const val = Cava.values[index] ?? 10;
                 return Math.max(3, (val / 100) * root.maxHeight);
             }
 
@@ -32,12 +31,12 @@ Row {
                 height: parent.targetHeight
                 radius: root.barWidth / 2
                 color: root.barColor
-                opacity: root.active ? 0.9 : 0.35
+                opacity: root.active ? 0.92 : 0.35
 
                 Behavior on height {
                     NumberAnimation {
                         duration: Appearance.animFast
-                        easing.type: Easing.OutCubic
+                        easing.type: Appearance.easingStandard
                     }
                 }
             }

@@ -1,167 +1,145 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.config
+import qs.config.components
 import qs.modules.panel
 import qs.services
 
+// Uses the single shared SysMonitor singleton — no duplicate background polling.
 ColumnLayout {
     id: root
     spacing: 12
 
-    property int memory: -1
-    property string memoryUsed: ""
-    property string memoryTotal: ""
-    property int temperature: -1
-    property int disk: -1
-
     readonly property UPowerDevice bat: UPower.displayDevice
-
-    Process {
-        id: statsProc
-        command: ["sh", "-c", "awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {if (t) printf \"%d\\n%0.1f\\n%0.1f\\n\", (1-a/t)*100, (t-a)/1024/1024, t/1024/1024; else print \"-1\\n0\\n0\"}' /proc/meminfo; df -P / | awk 'NR==2 {gsub(/%/,\"\",$5); print $5}'; found=0; for f in /sys/class/hwmon/hwmon*/temp*_input; do [ -r \"$f\" ] || continue; n=$(cat \"${f%_input}_label\" 2>/dev/null); case \"$n\" in *CPU*|*Package*|*Tctl*) awk '{printf \"%d\\n\", $1/1000}' \"$f\"; found=1; break;; esac; done; [ $found -eq 1 ] || echo -1"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = this.text.trim().split("\n");
-                if (lines.length >= 5) {
-                    root.memory = Number(lines[0]) || 0;
-                    root.memoryUsed = lines[1] + " GB";
-                    root.memoryTotal = lines[2] + " GB";
-                    root.disk = Number(lines[3]) || 0;
-                    root.temperature = Number(lines[4]) || 0;
-                }
-            }
-        }
-    }
-
-    Timer {
-        interval: 10000
-        running: !GameMode.active
-        repeat: true
-        onTriggered: if (!statsProc.running) statsProc.running = true
-    }
 
     RowLayout {
         Layout.fillWidth: true
         Text {
-            text: GameMode.active ? "Game Mode · background hardware sampling paused" : "Live hardware analytics"
-            color: Colors.color(7)
+            text: GameMode.active
+                ? "Game Mode active — hardware sampling paused to keep overhead zero."
+                : "Telemetry is sampled only while this panel is open."
+            color: Colors.textMuted
             font.family: Appearance.fontFamily
             font.pixelSize: Appearance.fontSizeSmall
             Layout.fillWidth: true
         }
 
         Text {
-            text: "Auto-Refresh: 10s"
-            color: Colors.color(7)
-            font.family: Appearance.fontFamily
+            text: GameMode.active ? "PAUSED" : "4s LIVE"
+            color: GameMode.active ? Colors.warning : Colors.accentColor
+            font.family: Appearance.monoFont
             font.pixelSize: 10
+            font.weight: Font.Bold
         }
     }
 
     GridLayout {
         Layout.fillWidth: true
         columns: 2
-        rowSpacing: 8
-        columnSpacing: 8
+        rowSpacing: 10
+        columnSpacing: 10
 
         GaugeCard {
             Layout.fillWidth: true
-            Layout.preferredHeight: 128
+            Layout.preferredHeight: 126
             icon: "󰍛"
             label: "CPU Usage"
             value: SysMonitor.cpuUsage
             unit: "%"
-            accent: SysMonitor.cpuUsage > 85 ? Colors.danger : Colors.color(1)
+            accent: SysMonitor.cpuUsage > 85 ? Colors.danger : Colors.accentColor
         }
 
         GaugeCard {
             Layout.fillWidth: true
-            Layout.preferredHeight: 128
+            Layout.preferredHeight: 126
             icon: "󰘚"
-            label: root.memoryUsed ? `Memory (${root.memoryUsed} / ${root.memoryTotal})` : "Memory"
-            value: root.memory
+            label: SysMonitor.memoryUsed ? `Memory (${SysMonitor.memoryUsed} / ${SysMonitor.memoryTotal})` : "Memory"
+            value: SysMonitor.memoryUsage
             unit: "%"
-            accent: root.memory > 85 ? Colors.danger : Colors.color(4)
+            accent: SysMonitor.memoryUsage > 85 ? Colors.danger : Colors.info
         }
 
         GaugeCard {
             Layout.fillWidth: true
-            Layout.preferredHeight: 128
+            Layout.preferredHeight: 126
             icon: "󰢮"
             label: "Integrated GPU"
             value: SysMonitor.igpuUsage
             unit: "%"
-            accent: Colors.color(2)
+            accent: Colors.success
         }
 
         GaugeCard {
             Layout.fillWidth: true
-            Layout.preferredHeight: 128
+            Layout.preferredHeight: 126
             icon: "󰔄"
             label: "CPU Temperature"
-            value: root.temperature
+            value: SysMonitor.temperature
             unit: "°C"
             maximum: 100
-            accent: root.temperature >= 85 ? Colors.danger : Colors.color(3)
+            accent: SysMonitor.temperature >= 85 ? Colors.danger : Colors.warning
         }
 
         GaugeCard {
             Layout.fillWidth: true
-            Layout.preferredHeight: 128
+            Layout.preferredHeight: 126
             icon: "󰋊"
             label: "Root Storage (/)"
-            value: root.disk
+            value: SysMonitor.diskUsage
             unit: "% used"
-            accent: root.disk >= 90 ? Colors.danger : Colors.color(5)
+            accent: SysMonitor.diskUsage >= 90 ? Colors.danger : Colors.accentColor
         }
 
-        // Performance / Battery Card
-        Rectangle {
+        // Power / Battery Card
+        PanelCard {
             Layout.fillWidth: true
-            Layout.preferredHeight: 128
-            radius: 16
-            color: Colors.surfaceSubtle
-            border.width: 1
-            border.color: Colors.outline
+            Layout.preferredHeight: 126
 
             ColumnLayout {
                 anchors.centerIn: parent
-                spacing: 8
+                spacing: 6
 
-                Text {
-                    text: root.bat?.isLaptopBattery
-                        ? (root.bat.state === UPowerDeviceState.Charging ? "󰂄" : "󰁹")
-                        : (GameMode.active ? "󰊴" : "󰓅")
-                    color: Colors.color(4)
-                    font.family: Appearance.iconFont
-                    font.pixelSize: 28
+                Rectangle {
                     Layout.alignment: Qt.AlignHCenter
+                    width: 38
+                    height: 38
+                    radius: 12
+                    color: Colors.accentSurface
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.bat?.isLaptopBattery
+                            ? (root.bat.state === UPowerDeviceState.Charging ? "󰂄" : "󰁹")
+                            : (GameMode.active ? "󰊴" : "󰓅")
+                        color: GameMode.active ? Colors.warning : Colors.accentColor
+                        font.family: Appearance.iconFont
+                        font.pixelSize: 20
+                    }
                 }
 
                 Text {
                     text: root.bat?.isLaptopBattery
-                        ? `${Math.round(root.bat.percentage * 100)}% · ${root.bat.state === UPowerDeviceState.Charging ? 'Charging' : 'Discharging'}`
+                        ? `${Math.round(root.bat.percentage * 100)}% · ${root.bat.state === UPowerDeviceState.Charging ? "Charging" : "Discharging"}`
                         : (GameMode.active ? "Performance Mode" : "Balanced Profile")
-                    color: Colors.foreground
+                    color: Colors.foregroundColor
                     font.family: Appearance.fontFamily
                     font.pixelSize: Appearance.fontSize
-                    font.bold: true
+                    font.weight: Font.Bold
                     Layout.alignment: Qt.AlignHCenter
                 }
 
                 Text {
                     text: root.bat?.isLaptopBattery
-                        ? (root.bat.changeRate > 0 ? `${root.bat.changeRate.toFixed(1)} W rate` : (root.bat.healthPercentage ? `${root.bat.healthPercentage}% health` : "Battery OK"))
-                        : (GameMode.active ? "Prioritizing game framerates" : "CPU governor: auto-cpufreq")
-                    color: Colors.color(7)
+                        ? (root.bat.changeRate > 0 ? `${root.bat.changeRate.toFixed(1)} W rate` : "Battery healthy")
+                        : (GameMode.active ? "Shell motion & blur paused" : "Adaptive power management")
+                    color: Colors.textMuted
                     font.family: Appearance.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: Appearance.fontSizeSmall
                     Layout.alignment: Qt.AlignHCenter
                 }
             }
         }
     }
+
+    Item { Layout.fillHeight: true }
 }

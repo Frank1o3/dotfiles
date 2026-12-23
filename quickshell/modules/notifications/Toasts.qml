@@ -2,8 +2,10 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import qs.config
+import qs.config.components
 import qs.services
 
 Scope {
@@ -13,7 +15,6 @@ Scope {
     Connections {
         target: Notifications
         function onPopup(notification) {
-            // Keep the toast stack readable when an app sends a burst.
             if (root.toastItems.length >= 4)
                 root.toastItems.shift().destroy();
             const toast = toastComponent.createObject(col, { notification: notification });
@@ -24,36 +25,37 @@ Scope {
 
     PanelWindow {
         id: win
+        readonly property string focusedName: Hyprland.focusedMonitor?.name ?? ""
+        screen: Quickshell.screens.find(s => s.name === focusedName) ?? Quickshell.screens[0]
         visible: col.children.length > 0
         color: "transparent"
         exclusiveZone: 0
         WlrLayershell.namespace: "quickshell:toasts"
 
-        anchors {
-            top: true
-            right: true
-        }
-        margins {
-            top: Appearance.barHeight + 16
-            right: 16
-        }
+        anchors { top: true; right: true }
+        margins { top: Appearance.barHeight + 12; right: 16 }
 
-        implicitWidth: 400
-        implicitHeight: Math.min(col.implicitHeight + 12, (screen?.height ?? 1080) - Appearance.barHeight - 32)
+        implicitWidth: 416
+        implicitHeight: Math.min(col.implicitHeight + 24, (screen?.height ?? 1080) - Appearance.barHeight - 32)
 
         Column {
             id: col
             anchors.top: parent.top
+            anchors.topMargin: 4
             anchors.right: parent.right
-            width: 380
-            spacing: 9
+            anchors.rightMargin: 8
+            width: 384
+            spacing: 10
+            move: Transition {
+                NumberAnimation { properties: "y"; duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized }
+            }
         }
     }
 
     Component {
         id: toastComponent
 
-        Rectangle {
+        GlassCard {
             id: toast
             required property var notification
 
@@ -62,39 +64,37 @@ Scope {
             property real remaining: 1
             readonly property color accent: notification.urgency === NotificationUrgency.Critical ? Colors.danger : Colors.accentColor
 
-            width: parent ? parent.width : 380
+            width: parent ? parent.width : 384
             implicitHeight: content.implicitHeight + 24
-            radius: Appearance.radiusLarge
-            color: Colors.surface
-            border.width: 1
-            border.color: notification.urgency === NotificationUrgency.Critical ? accent : Colors.outlineStrong
+            cardRadius: Appearance.radiusLarge
+            surfaceOpacity: Appearance.panelOpacity
+            borderColor: notification.urgency === NotificationUrgency.Critical ? Colors.alpha(Colors.danger, 0.65) : Colors.outlineStrong
+            shadowRadius: Appearance.shadowRadiusSmall
+            shadowOffset: Appearance.shadowOffsetSmall
 
             opacity: entered && !closing ? 1 : 0
             scale: entered && !closing ? 1 : 0.94
-            transform: Translate { x: toast.entered && !toast.closing ? 0 : 34 }
-            Behavior on opacity { NumberAnimation { duration: Appearance.animNormal; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: Appearance.animNormal; easing.type: Easing.OutCubic } }
-            Behavior on border.color { ColorAnimation { duration: Appearance.animFast } }
+            transform: Translate {
+                x: toast.entered && !toast.closing ? 0 : 38
+                Behavior on x { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
+            }
+            Behavior on opacity { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingStandard } }
+            Behavior on scale { NumberAnimation { duration: Appearance.animNormal; easing.type: Appearance.easingEmphasized } }
 
             Component.onCompleted: entered = true
             Component.onDestruction: root.toastItems = root.toastItems.filter(item => item !== toast)
 
             function close(dismissNotification) {
-                if (closing)
-                    return;
+                if (closing) return;
                 closing = true;
-                if (dismissNotification && notification)
-                    notification.dismiss();
+                if (dismissNotification && notification) notification.dismiss();
                 destroyTimer.start();
             }
 
             function timeoutForNotification() {
-                if (notification.expireTimeout > 0)
-                    return notification.expireTimeout;
-                if (notification.urgency === NotificationUrgency.Critical)
-                    return 10000;
-                if (notification.urgency === NotificationUrgency.Low)
-                    return 3500;
+                if (notification.expireTimeout > 0) return notification.expireTimeout;
+                if (notification.urgency === NotificationUrgency.Critical) return 10000;
+                if (notification.urgency === NotificationUrgency.Low) return 3500;
                 return 6500;
             }
 
@@ -118,45 +118,29 @@ Scope {
                 onTriggered: toast.destroy()
             }
 
-            // Thin accent marker gives urgency a clear visual cue without a
-            // layered drop shadow or a full-card graphical effect.
+            // Accent stripe
             Rectangle {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.margins: 12
-                width: 4
-                radius: 2
+                width: 3
+                radius: 1.5
                 color: toast.accent
             }
 
             ColumnLayout {
                 id: content
                 anchors.fill: parent
-                anchors.leftMargin: 26
+                anchors.leftMargin: 24
                 anchors.rightMargin: 12
                 anchors.topMargin: 12
                 anchors.bottomMargin: 12
-                spacing: 7
+                spacing: 6
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-
-                    Rectangle {
-                        Layout.preferredWidth: 30
-                        Layout.preferredHeight: 30
-                        radius: 10
-                        color: notification.urgency === NotificationUrgency.Critical ? Qt.rgba(toast.accent.r, toast.accent.g, toast.accent.b, 0.16) : Colors.surfaceRaised
-                        Text {
-                            anchors.centerIn: parent
-                            text: toast.notification.urgency === NotificationUrgency.Critical ? "!" : "●"
-                            color: toast.accent
-                            font.family: Appearance.fontFamily
-                            font.pixelSize: 13
-                            font.bold: true
-                        }
-                    }
 
                     Text {
                         Layout.fillWidth: true
@@ -164,21 +148,26 @@ Scope {
                         color: toast.accent
                         font.family: Appearance.fontFamily
                         font.pixelSize: Appearance.fontSizeSmall
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Bold
                         elide: Text.ElideRight
                     }
 
                     Rectangle {
-                        Layout.preferredWidth: 26
-                        Layout.preferredHeight: 26
-                        radius: 13
-                        color: closeMouse.containsMouse ? Colors.surfaceHover : "transparent"
-                        Text { anchors.centerIn: parent; text: "×"; color: Colors.textMuted; font.pixelSize: 18 }
-                        MouseArea {
-                            id: closeMouse
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 24
+                        radius: 12
+                        color: "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰅖"
+                            color: closeState.hovered ? Colors.foregroundColor : Colors.textMuted
+                            font.family: Appearance.iconFont
+                            font.pixelSize: 12
+                        }
+                        StateLayer {
+                            id: closeState
                             anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
+                            radius: 12
                             onClicked: toast.close(true)
                         }
                     }
@@ -187,7 +176,7 @@ Scope {
                 Text {
                     Layout.fillWidth: true
                     text: toast.notification.summary || ""
-                    color: Colors.foreground
+                    color: Colors.foregroundColor
                     font.family: Appearance.fontFamily
                     font.pixelSize: Appearance.fontSize + 1
                     font.weight: Font.DemiBold
@@ -217,27 +206,29 @@ Scope {
                     Repeater {
                         model: toast.notification.actions
                         Rectangle {
+                            id: actPill
                             required property var modelData
-                            implicitWidth: actionLabel.implicitWidth + 24
-                            implicitHeight: 30
-                            radius: 10
-                            color: actionMouse.containsMouse ? Colors.accentSurface : Colors.surfaceSubtle
+                            implicitWidth: actionLabel.implicitWidth + 22
+                            implicitHeight: 28
+                            radius: Appearance.radiusMedium
+                            color: Colors.alpha(toast.accent, 0.14)
+                            border.width: 1
+                            border.color: Colors.alpha(toast.accent, 0.28)
                             Text {
                                 id: actionLabel
                                 anchors.centerIn: parent
-                                text: modelData.text || "Open"
-                                color: Colors.foreground
+                                text: actPill.modelData.text || "Open"
+                                color: Colors.foregroundColor
                                 font.family: Appearance.fontFamily
                                 font.pixelSize: Appearance.fontSizeSmall
                                 font.weight: Font.DemiBold
                             }
-                            MouseArea {
-                                id: actionMouse
+                            StateLayer {
                                 anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
+                                radius: parent.radius
+                                stateColor: toast.accent
                                 onClicked: {
-                                    modelData.invoke();
+                                    actPill.modelData.invoke();
                                     toast.close(false);
                                 }
                             }
@@ -245,8 +236,8 @@ Scope {
                     }
                 }
 
+                // Subtle countdown progress bar on all timed toasts (pauses on hover)
                 Rectangle {
-                    visible: toast.notification.expireTimeout > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: 2
                     radius: 1
@@ -256,7 +247,7 @@ Scope {
                         height: parent.height
                         radius: 1
                         color: toast.accent
-                        opacity: 0.7
+                        opacity: 0.72
                     }
                 }
             }

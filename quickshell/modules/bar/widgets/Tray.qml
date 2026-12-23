@@ -50,15 +50,14 @@ RowLayout {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 6
+                radius: Appearance.radiusSmall
+                color: hoverArea.pressed
+                    ? Colors.surfacePressed
+                    : (hoverArea.containsMouse ? Colors.surfaceHover : "transparent")
+                scale: hoverArea.pressed ? 0.9 : 1
 
-                color: hoverArea.containsMouse ? Colors.surfaceHover : "transparent"
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Appearance.animFast
-                    }
-                }
+                Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+                Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
             }
 
             Image {

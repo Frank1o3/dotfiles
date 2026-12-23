@@ -1,62 +1,56 @@
 import QtQuick
-import Quickshell.Io
+import Quickshell
 import qs.config
 
-Text {
+// Native SystemClock-backed bar clock (zero subprocess polling).
+// Left-click toggles the Control Center; right-click switches between time and date.
+Rectangle {
     id: root
-    color: Colors.textMain
-    font.family: Appearance.fontFamily
-    font.pixelSize: Appearance.fontSize + 1
-    font.weight: Font.DemiBold
-    horizontalAlignment: Text.AlignHCenter
-    verticalAlignment: Text.AlignVCenter
-    elide: Text.ElideNone
-    wrapMode: Text.NoWrap
-
+    property string screenName: ""
     property bool showDate: false
-    property string timeText: ""
-    property string dateText: ""
-    text: root.showDate ? root.dateText : root.timeText
 
-    Process {
-        id: timeProc
-        command: ["sh", "-c", "LC_TIME=C date '+%I:%M %p'"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: root.timeText = this.text.trim()
-        }
+    SystemClock {
+        id: sysClock
+        precision: SystemClock.Minutes
     }
 
-    Process {
-        id: dateProc
-        command: ["date", "+%a, %d %b"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: root.dateText = this.text.trim()
-        }
-    }
+    implicitWidth: label.implicitWidth + 18
+    implicitHeight: 28
+    radius: 14
+    color: mouse.containsMouse ? Colors.surfaceHover : "transparent"
+    border.width: mouse.containsMouse ? 1 : 0
+    border.color: Colors.outline
+    scale: mouse.pressed ? 0.95 : 1
 
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: {
-            timeProc.running = true;
-            if (root.showDate)
-                dateProc.running = true;
-        }
+    Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+    Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
+
+    Text {
+        id: label
+        anchors.centerIn: parent
+        text: root.showDate
+            ? Qt.formatDateTime(sysClock.date, "ddd, MMM d")
+            : Qt.formatDateTime(sysClock.date, "hh:mm AP")
+        color: Colors.textMain
+        font.family: Appearance.fontFamily
+        font.pixelSize: Appearance.fontSizeSmall + 1
+        font.weight: Font.DemiBold
+        font.letterSpacing: 0.2
     }
 
     MouseArea {
+        id: mouse
         anchors.fill: parent
+        anchors.topMargin: -6
+        anchors.bottomMargin: -6
+        hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: function (mouse) {
-            if (mouse.button === Qt.RightButton || mouse.button === Qt.LeftButton) {
+        onClicked: event => {
+            if (event.button === Qt.RightButton)
                 root.showDate = !root.showDate;
-                if (root.showDate)
-                    dateProc.running = true;
-            }
+            else
+                PanelState.toggle(root.screenName, "home");
         }
     }
 }

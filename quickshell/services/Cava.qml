@@ -2,14 +2,13 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.Mpris
 import qs.services
 
 Singleton {
     id: root
 
     property var values: [10, 15, 25, 40, 35, 20, 15, 10]
-    readonly property bool isPlaying: Mpris.players.values.some(p => p.isPlaying)
+    readonly property bool isPlaying: Media.isPlaying
 
     Process {
         id: proc

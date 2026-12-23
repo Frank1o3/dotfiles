@@ -26,9 +26,21 @@ while true; do
         igpu=-1
     fi
 
-    memory=$(awk '/MemTotal:/ { total=$2 } /MemAvailable:/ { available=$2 } END { if (total > 0) printf "%d", (total-available)*100/total; else print 0 }' /proc/meminfo)
+    read -r memory mem_used mem_total < <(awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {if (t > 0) printf "%d %.1f %.1f\n", (t-a)*100/t, (t-a)/1024/1024, t/1024/1024; else print "0 0.0 0.0"}' /proc/meminfo)
     disk=$(df -P / | awk 'NR==2 { gsub(/%/, "", $5); print $5+0 }')
 
-    printf '{"cpu":%d,"igpu":%d,"memory":%d,"disk":%d}\n' "$cpu" "$igpu" "$memory" "$disk"
-    sleep 10
+    temp=-1
+    for f in /sys/class/hwmon/hwmon*/temp*_input; do
+        [ -r "$f" ] || continue
+        n=$(cat "${f%_input}_label" 2>/dev/null)
+        case "$n" in
+            *CPU*|*Package*|*Tctl*)
+                temp=$(awk '{printf "%d", $1/1000}' "$f")
+                break
+                ;;
+        esac
+    done
+
+    printf '{"cpu":%d,"igpu":%d,"memory":%d,"memUsed":"%s GB","memTotal":"%s GB","disk":%d,"temp":%d}\n' "$cpu" "$igpu" "$memory" "$mem_used" "$mem_total" "$disk" "$temp"
+    sleep 4
 done

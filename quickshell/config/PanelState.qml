@@ -5,6 +5,7 @@ Singleton {
     // Per-monitor control-center state: keyed by screen name.
     property var _openScreens: ({})
     property string targetPage: "home"
+    readonly property bool anyOpen: Object.keys(_openScreens).length > 0
 
     function isOpen(screenName) {
         return !!_openScreens[screenName];
@@ -13,6 +14,7 @@ Singleton {
     function setOpen(screenName, open, page) {
         let copy = Object.assign({}, _openScreens);
         if (open) {
+            OverlayState.closeAllModals();
             copy[screenName] = true;
             if (page) targetPage = page;
         } else {
@@ -34,6 +36,7 @@ Singleton {
     }
 
     function openToPage(screenName, page) {
+        OverlayState.closeAllModals();
         targetPage = page || "home";
         setOpen(screenName, true, targetPage);
     }

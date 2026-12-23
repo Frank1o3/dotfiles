@@ -1,14 +1,15 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Bluetooth
 import qs.config
 import qs.config.components
+import qs.services
 
 ColumnLayout {
     id: root
     spacing: 12
-    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
-    readonly property var devices: root.adapter?.devices?.values ?? []
+
+    readonly property var adapter: Net.btAdapter
+    readonly property var devices: Net.btDevices
 
     function getDeviceIcon(iconName, deviceName) {
         const name = (iconName || deviceName || "").toLowerCase();
@@ -22,13 +23,9 @@ ColumnLayout {
     }
 
     // Header & Adapter Toggle
-    Rectangle {
+    PanelCard {
         Layout.fillWidth: true
-        implicitHeight: 64
-        radius: Appearance.radiusLarge
-        color: Colors.surfaceSubtle
-        border.width: 1
-        border.color: Colors.outline
+        implicitHeight: 66
 
         RowLayout {
             anchors.fill: parent
@@ -36,14 +33,18 @@ ColumnLayout {
             spacing: 12
 
             Rectangle {
-                width: 36; height: 36; radius: 18
-                color: root.adapter?.enabled ? Colors.accentSurface : Colors.surfaceSubtle
+                width: 38; height: 38; radius: 19
+                color: Net.btEnabled ? Colors.accentSurface : Colors.surfaceRaised
+                border.width: 1
+                border.color: Net.btEnabled ? Colors.accentOutline : Colors.outline
+                Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+
                 Text {
                     anchors.centerIn: parent
-                    text: root.adapter?.enabled ? "󰂯" : "󰂲"
-                    color: root.adapter?.enabled ? Colors.color(6) : Colors.color(7)
+                    text: Net.btEnabled ? "󰂯" : "󰂲"
+                    color: Net.btEnabled ? Colors.accentColor : Colors.textMuted
                     font.family: Appearance.iconFont
-                    font.pixelSize: 18
+                    font.pixelSize: Appearance.iconSizeLarge
                 }
             }
 
@@ -52,36 +53,39 @@ ColumnLayout {
                 spacing: 2
                 Text {
                     text: root.adapter?.name ?? "Bluetooth"
-                    color: Colors.foreground
+                    color: Colors.foregroundColor
                     font.family: Appearance.fontFamily
                     font.pixelSize: Appearance.fontSize
-                    font.bold: true
+                    font.weight: Font.Bold
                 }
                 Text {
-                    text: !root.adapter ? "No Bluetooth adapter found" : (root.adapter.enabled ? (root.adapter.discovering ? "Scanning for devices…" : "Ready & active") : "Turned off")
-                    color: Colors.color(7)
+                    text: !root.adapter
+                        ? "No Bluetooth adapter found"
+                        : (root.adapter.enabled ? (root.adapter.discovering ? "Scanning for nearby devices…" : "Ready & active") : "Turned off")
+                    color: Colors.textMuted
                     font.family: Appearance.fontFamily
                     font.pixelSize: Appearance.fontSizeSmall
                 }
             }
 
             GlassSwitch {
-                checked: root.adapter?.enabled ?? false
+                checked: Net.btEnabled
+                enabled: Net.btAvailable
                 onToggled: value => { if (root.adapter) root.adapter.enabled = value }
             }
         }
     }
 
-    // Action Controls: Scan, Discoverable, Pairable
+    // Action Controls
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
-        visible: !!root.adapter && root.adapter.enabled
+        visible: Net.btAvailable && Net.btEnabled
 
         GlassButton {
             Layout.fillWidth: true
             icon: root.adapter?.discovering ? "󰑐" : "󰐥"
-            text: root.adapter?.discovering ? "Scanning…" : "Scan Devices"
+            text: root.adapter?.discovering ? "Stop Scan" : "Scan Devices"
             accent: root.adapter?.discovering ?? false
             onClicked: if (root.adapter) root.adapter.discovering = !root.adapter.discovering
         }
@@ -89,7 +93,8 @@ ColumnLayout {
         GlassButton {
             Layout.fillWidth: true
             icon: (root.adapter?.discoverable ?? false) ? "󰘵" : "󰍹"
-            text: (root.adapter?.discoverable ?? false) ? "Discoverable On" : "Make Discoverable"
+            text: (root.adapter?.discoverable ?? false) ? "Discoverable" : "Make Discoverable"
+            accent: root.adapter?.discoverable ?? false
             onClicked: if (root.adapter) {
                 root.adapter.discoverableTimeout = 120;
                 root.adapter.discoverable = !root.adapter.discoverable;
@@ -100,6 +105,7 @@ ColumnLayout {
             Layout.fillWidth: true
             icon: (root.adapter?.pairable ?? false) ? "󰌹" : "󰌸"
             text: (root.adapter?.pairable ?? false) ? "Pairing On" : "Enable Pairing"
+            accent: root.adapter?.pairable ?? false
             onClicked: if (root.adapter) {
                 root.adapter.pairableTimeout = 120;
                 root.adapter.pairable = !root.adapter.pairable;
@@ -109,9 +115,10 @@ ColumnLayout {
 
     // Device List
     ListView {
+        id: devList
         Layout.fillWidth: true
         Layout.fillHeight: true
-        visible: !!root.adapter && root.adapter.enabled && root.devices.length > 0
+        visible: Net.btAvailable && Net.btEnabled && root.devices.length > 0
         clip: true
         spacing: 8
         model: visible ? root.devices : []
@@ -119,16 +126,19 @@ ColumnLayout {
         delegate: Rectangle {
             id: devCard
             required property var modelData
-            width: ListView.view.width
-            implicitHeight: 60
-            radius: Appearance.radiusMedium
+            width: devList.width
+            implicitHeight: 62
+            radius: Appearance.cardRadius
             color: modelData.connected
                 ? Colors.accentSurface
-                : Colors.surfaceSubtle
+                : (devHover.hovered ? Colors.surfaceHover : Colors.surfaceSubtle)
             border.width: 1
             border.color: modelData.connected
                 ? Colors.accentOutline
-                : Colors.outline
+                : (devHover.hovered ? Colors.outlineStrong : Colors.outline)
+
+            Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+            Behavior on border.color { ColorAnimation { duration: Appearance.animFast } }
 
             RowLayout {
                 anchors.fill: parent
@@ -136,23 +146,19 @@ ColumnLayout {
                 anchors.rightMargin: 12
                 spacing: 12
 
-                // Device Type Icon
                 Rectangle {
-                    width: 34; height: 34; radius: 10
-                    color: devCard.modelData.connected
-                        ? Qt.rgba(Colors.color(6).r, Colors.color(6).g, Colors.color(6).b, 0.25)
-                        : Colors.surfaceSubtle
+                    width: 36; height: 36; radius: Appearance.radius
+                    color: devCard.modelData.connected ? Colors.alpha(Colors.accentColor, 0.22) : Colors.surfaceRaised
 
                     Text {
                         anchors.centerIn: parent
                         text: root.getDeviceIcon(devCard.modelData.icon, devCard.modelData.name)
-                        color: devCard.modelData.connected ? Colors.color(6) : Colors.foreground
+                        color: devCard.modelData.connected ? Colors.accentColor : Colors.foregroundColor
                         font.family: Appearance.iconFont
-                        font.pixelSize: 16
+                        font.pixelSize: Appearance.iconSize + 1
                     }
                 }
 
-                // Name, Battery & Connection state
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
@@ -163,30 +169,29 @@ ColumnLayout {
 
                         Text {
                             text: devCard.modelData.name || devCard.modelData.address || "Bluetooth Device"
-                            color: Colors.foreground
+                            color: Colors.foregroundColor
                             font.family: Appearance.fontFamily
                             font.pixelSize: Appearance.fontSize
-                            font.bold: true
+                            font.weight: Font.DemiBold
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
 
-                        // Battery Indicator (if available)
                         Row {
                             visible: devCard.modelData.batteryAvailable
                             spacing: 3
                             Text {
                                 text: "󰂀"
-                                color: Colors.color(2)
+                                color: Colors.success
                                 font.family: Appearance.iconFont
                                 font.pixelSize: 12
                             }
                             Text {
                                 text: `${Math.round((devCard.modelData.battery ?? 0) * 100)}%`
-                                color: Colors.color(7)
-                                font.family: Appearance.fontFamily
-                                font.pixelSize: 10
-                                font.bold: true
+                                color: Colors.textMuted
+                                font.family: Appearance.monoFont
+                                font.pixelSize: Appearance.fontSizeXSmall
+                                font.weight: Font.Bold
                             }
                         }
                     }
@@ -195,61 +200,57 @@ ColumnLayout {
                         text: devCard.modelData.connected
                             ? "Connected"
                             : (devCard.modelData.paired ? "Paired" : (devCard.modelData.pairing ? "Pairing…" : "Available"))
-                        color: devCard.modelData.connected ? Colors.color(6) : Colors.color(7)
+                        color: devCard.modelData.connected ? Colors.accentColor : Colors.textMuted
                         font.family: Appearance.fontFamily
                         font.pixelSize: Appearance.fontSizeSmall
                     }
                 }
 
-                // Connect / Disconnect button
                 GlassButton {
                     text: devCard.modelData.pairing
                         ? "Pairing…"
                         : (devCard.modelData.connected ? "Disconnect" : (devCard.modelData.paired ? "Connect" : "Pair"))
                     accent: devCard.modelData.connected
+                    enabled: !devCard.modelData.pairing
                     onClicked: {
-                        if (devCard.modelData.pairing) return;
                         if (devCard.modelData.connected) devCard.modelData.disconnect();
                         else if (devCard.modelData.paired) devCard.modelData.connect();
                         else devCard.modelData.pair();
                     }
                 }
 
-                // Forget / Unpair button (only if paired or connected)
                 Rectangle {
                     visible: devCard.modelData.paired
-                    width: 28; height: 28; radius: 14
-                    color: forgetMouse.containsMouse ? Colors.surfaceHover : "transparent"
+                    width: 30; height: 30; radius: 15
+                    color: "transparent"
 
                     Text {
                         anchors.centerIn: parent
                         text: "󰆴"
-                        color: forgetMouse.containsMouse ? Colors.danger : Colors.color(7)
+                        color: forgetState.hovered ? Colors.danger : Colors.textMuted
                         font.family: Appearance.iconFont
-                        font.pixelSize: 13
+                        font.pixelSize: Appearance.iconSizeSmall + 1
                     }
 
-                    MouseArea {
-                        id: forgetMouse
+                    StateLayer {
+                        id: forgetState
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        radius: 15
+                        stateColor: Colors.danger
                         onClicked: devCard.modelData.forget()
                     }
                 }
             }
+
+            HoverHandler { id: devHover }
         }
     }
 
     // Empty / Off State
-    Rectangle {
+    PanelCard {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        visible: !root.adapter || !root.adapter.enabled || root.devices.length === 0
-        radius: Appearance.radiusLarge
-        color: Colors.surfaceSubtle
-        border.width: 1
-        border.color: Colors.outline
+        visible: !Net.btAvailable || !Net.btEnabled || root.devices.length === 0
 
         ColumnLayout {
             anchors.centerIn: parent
@@ -257,12 +258,14 @@ ColumnLayout {
 
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                width: 56; height: 56; radius: 28
-                color: Qt.rgba(Colors.color(6).r, Colors.color(6).g, Colors.color(6).b, 0.14)
+                width: 60; height: 60; radius: 30
+                color: Colors.accentSurface
+                border.width: 1
+                border.color: Colors.accentOutline
                 Text {
                     anchors.centerIn: parent
-                    text: !root.adapter ? "󰂲" : (!root.adapter.enabled ? "󰂲" : "󰂯")
-                    color: Colors.color(6)
+                    text: !Net.btAvailable || !Net.btEnabled ? "󰂲" : "󰂯"
+                    color: Colors.accentColor
                     font.family: Appearance.iconFont
                     font.pixelSize: 26
                 }
@@ -270,23 +273,23 @@ ColumnLayout {
 
             ColumnLayout {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 3
+                spacing: 4
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: !root.adapter
+                    text: !Net.btAvailable
                         ? "Bluetooth Unavailable"
-                        : (!root.adapter.enabled ? "Bluetooth is Off" : "No Devices Found")
-                    color: Colors.foreground
+                        : (!Net.btEnabled ? "Bluetooth is Off" : "No Devices Found")
+                    color: Colors.foregroundColor
                     font.family: Appearance.fontFamily
-                    font.pixelSize: Appearance.fontSize + 1
-                    font.bold: true
+                    font.pixelSize: Appearance.fontSizeLarge
+                    font.weight: Font.Bold
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: !root.adapter
-                        ? "Check that BlueZ service is running."
-                        : (!root.adapter.enabled ? "Turn Bluetooth on to connect devices." : "Click 'Scan Devices' to discover nearby devices.")
-                    color: Colors.color(7)
+                    text: !Net.btAvailable
+                        ? "Check that the BlueZ service is running."
+                        : (!Net.btEnabled ? "Turn Bluetooth on to connect devices." : "Click 'Scan Devices' to discover nearby devices.")
+                    color: Colors.textMuted
                     font.family: Appearance.fontFamily
                     font.pixelSize: Appearance.fontSizeSmall
                 }

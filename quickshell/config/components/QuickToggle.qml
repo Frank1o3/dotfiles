@@ -10,64 +10,76 @@ Item {
     property string subLabel: ""
     property bool active: false
     property bool interactive: true
+    property bool hasDetails: false
     signal clicked
+    signal detailsClicked
     activeFocusOnTab: root.interactive
 
     Keys.onReturnPressed: if (root.interactive) root.clicked()
     Keys.onEnterPressed: if (root.interactive) root.clicked()
     Keys.onSpacePressed: if (root.interactive) root.clicked()
 
-    implicitHeight: 50
-    readonly property color accentColor: Colors.color(4)
+    implicitHeight: 54
+    scale: mainState.pressed ? 0.98 : 1
+    Behavior on scale { NumberAnimation { duration: Appearance.animInstant; easing.type: Appearance.easingStandard } }
 
     // Glass backdrop
     Rectangle {
+        id: cardBg
         anchors.fill: parent
         radius: Appearance.cardRadius
-        color: root.active
-            ? Colors.accentSurface
-            : (mouse.containsMouse && root.interactive) ? Colors.surfaceHover : Colors.surfaceSubtle
+        color: root.active ? Colors.accentSurface : Colors.surfaceSubtle
         border.width: 1
-        border.color: root.active ? Colors.accentOutline : Colors.outline
+        border.color: root.active
+            ? Colors.accentOutline
+            : (mainState.hovered ? Colors.outlineStrong : Colors.outline)
 
-        Behavior on color {
-            ColorAnimation { duration: Appearance.animFast }
-        }
-        Behavior on border.color {
-            ColorAnimation { duration: Appearance.animFast }
+        Behavior on color { ColorAnimation { duration: Appearance.animFast } }
+        Behavior on border.color { ColorAnimation { duration: Appearance.animFast } }
+
+        StateLayer {
+            id: mainState
+            anchors.fill: parent
+            radius: cardBg.radius
+            stateColor: root.active ? Colors.accentColor : Colors.foregroundColor
+            interactive: root.interactive
+            showFocusRing: root.activeFocus
+            onClicked: root.clicked()
         }
     }
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
+        anchors.leftMargin: 11
+        anchors.rightMargin: root.hasDetails ? 6 : 11
         spacing: 10
 
-        // Squared icon tile gives dense desktop controls a clear anchor.
+        // Squared icon tile gives dense desktop controls a clear anchor
         Rectangle {
-            Layout.preferredWidth: 30
-            Layout.preferredHeight: 30
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
             radius: Appearance.radiusMedium
-            color: root.active ? root.accentColor : Colors.surfaceRaised
+            color: root.active ? Colors.accentColor : Colors.surfaceRaised
+            Behavior on color { ColorAnimation { duration: Appearance.animFast } }
 
             Text {
                 anchors.centerIn: parent
                 text: root.icon
-                color: root.active ? Colors.background : Colors.foreground
+                color: root.active ? Colors.accentForeground : Colors.foregroundColor
                 font.family: Appearance.iconFont
-                font.pixelSize: 15
+                font.pixelSize: Appearance.iconSize
+                Behavior on color { ColorAnimation { duration: Appearance.animFast } }
             }
         }
 
         // Title and Subtitle
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 2
+            spacing: 1
 
             Text {
                 text: root.label
-                color: root.active ? Colors.foreground : Colors.textMain
+                color: Colors.foregroundColor
                 font.family: Appearance.fontFamily
                 font.pixelSize: Appearance.fontSizeSmall + 1
                 font.weight: Font.DemiBold
@@ -78,22 +90,45 @@ Item {
             Text {
                 visible: root.subLabel.length > 0
                 text: root.subLabel
-                color: root.active ? root.accentColor : Colors.color(7)
+                color: root.active ? Colors.accentColor : Colors.textMuted
                 font.family: Appearance.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: Appearance.fontSizeSmall - 0.5
                 elide: Text.ElideRight
                 Layout.fillWidth: true
-                opacity: 0.85
+                Behavior on color { ColorAnimation { duration: Appearance.animFast } }
             }
         }
-    }
 
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
-        hoverEnabled: true
-        enabled: root.interactive
-        cursorShape: root.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: root.clicked()
+        // Optional detail drill-in button (e.g. jump straight to Wi-Fi / BT page)
+        Rectangle {
+            visible: root.hasDetails
+            Layout.preferredWidth: 26
+            Layout.preferredHeight: 36
+            radius: Appearance.radiusMedium
+            color: detailState.hovered ? Colors.surfaceHover : "transparent"
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: 20
+                color: Colors.divider
+            }
+
+            Text {
+                anchors.centerIn: parent
+                text: "›"
+                color: detailState.hovered ? Colors.foregroundColor : Colors.textMuted
+                font.family: Appearance.fontFamily
+                font.pixelSize: 17
+            }
+
+            StateLayer {
+                id: detailState
+                anchors.fill: parent
+                radius: parent.radius
+                onClicked: root.detailsClicked()
+            }
+        }
     }
 }

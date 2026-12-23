@@ -1,5 +1,5 @@
 pragma Singleton
-import Qt.labs.settings
+import QtCore
 import Quickshell
 
 Singleton {
@@ -12,7 +12,7 @@ Singleton {
     property string layoutJson: "{}"
 
     Settings {
-        fileName: `${Quickshell.env("HOME")}/.config/quickshell/settings.ini`
+        location: `file://${Quickshell.env("HOME")}/.config/quickshell/settings.ini`
         category: "Desktop"
         property alias hudPositionsJson: root.hudPositionsJson
         property alias dnd: root.dnd
