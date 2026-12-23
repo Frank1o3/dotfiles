@@ -44,8 +44,13 @@ Singleton {
 
     function setDevice(deviceId, value) {
         const next = Math.max(1, Math.min(100, Math.round(value)));
-        const copy = root.devices.map(device => device.id === deviceId
-            ? { ...device, percent: next } : device);
+        const copy = root.devices.map(device => {
+            if (device.id !== deviceId) return device;
+            const updated = {};
+            for (const key in device) updated[key] = device[key];
+            updated.percent = next;
+            return updated;
+        });
         root.devices = copy;
         root._queuedPercent = next;
         root._queuedDeviceId = deviceId;

@@ -42,12 +42,18 @@ Singleton {
     signal sinkChangedForOsd(real volume, bool muted)
     signal sourceMutedChangedForOsd(bool muted)
 
+    function trackedNodes() {
+        const objects = [];
+        if (root.sink) objects.push(root.sink);
+        if (root.source) objects.push(root.source);
+        for (const node of root.sinks) objects.push(node);
+        for (const node of root.sources) objects.push(node);
+        for (const node of root.streams) objects.push(node);
+        return objects;
+    }
+
     PwObjectTracker {
-        objects: [root.sink, root.source]
-            .concat(root.sinks ?? [])
-            .concat(root.sources ?? [])
-            .concat(root.streams ?? [])
-            .filter(o => !!o)
+        objects: root.trackedNodes()
     }
 
     Timer {
