@@ -4,10 +4,12 @@ import qs.config
 import qs.services
 
 // Bar brightness control backed by shared Brightness singleton (no duplicate polling).
+// Clicking opens its panel attached to the brightness control.
 Rectangle {
     id: root
     property bool compact: false
     property string screenName: ""
+    signal openAppRequested(string appName)
 
     visible: Brightness.available
     implicitWidth: label.implicitWidth + 12
@@ -39,7 +41,7 @@ Rectangle {
         anchors.bottomMargin: -6
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: PanelState.toggle(root.screenName, "home")
+        onClicked: root.openAppRequested("displays")
         onWheel: wheel => Brightness.step(wheel.angleDelta.y > 0 ? 5 : -5)
     }
 }

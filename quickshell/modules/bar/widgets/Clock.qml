@@ -3,7 +3,7 @@ import Quickshell
 import qs.config
 
 // Native SystemClock-backed bar clock (zero subprocess polling).
-// Left-click toggles the Control Center; right-click switches between time and date.
+// Left-click toggles the Dashboard; right-click switches between time and date.
 Rectangle {
     id: root
     property string screenName: ""

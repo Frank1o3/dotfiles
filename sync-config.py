@@ -49,8 +49,14 @@ def load_meta(cfg):
     parser = configparser.ConfigParser()
     parser.read(ROOT / cfg / ".config-root")
     protected_raw = parser.get("DEFAULT", "protected", fallback="")
+    install_path = parser.get("DEFAULT", "install_path", fallback=None)
+    if install_path:
+        home = str(Path.home())
+        data_home = os.environ.get("XDG_DATA_HOME", f"{home}/.local/share")
+        install_path = install_path.replace("{HOME}", home).replace("{XDG_DATA_HOME}", data_home)
     return {
-        "install_path": parser.get("DEFAULT", "install_path", fallback=None),
+        "install_path": install_path,
+        "delete": parser.getboolean("DEFAULT", "delete", fallback=True),
         "protected": {p.strip() for p in protected_raw.split(",") if p.strip()},
     }
 
@@ -113,13 +119,15 @@ def replace_home_placeholders(dest: Path):
 ITEMIZE_RE = re.compile(r"^(\S+)\s+(.*)$")
 
 
-def plan_changes(src: Path, dst: Path):
+def plan_changes(src: Path, dst: Path, delete=True):
     """Returns [(kind, rel_path), ...] where kind is 'update' or 'delete'."""
     cmd = [
-        "rsync", "-rlptD", "--checksum", "--delete", "-ni",
+        "rsync", "-rlptD", "--checksum", "-ni",
         *EXCLUDES,
         f"{src}/", f"{dst}/",
     ]
+    if delete:
+        cmd.insert(4, "--delete")
     result = subprocess.run(cmd, capture_output=True, text=True, check=True)
 
     changes = []
@@ -153,7 +161,7 @@ def sync(cfg):
 
     log(f"{cfg} → {dest}")
 
-    changes = plan_changes(src, dest)
+    changes = plan_changes(src, dest, delete=meta["delete"])
     if not changes:
         log("up to date")
         return

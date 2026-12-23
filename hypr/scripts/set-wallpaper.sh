@@ -26,7 +26,12 @@ if ! pgrep -x awww-daemon >/dev/null 2>&1; then
 fi
 
 if command -v wallust >/dev/null 2>&1; then
-    wallust run "$SELECTED_PATH"
+    PALETTE_SCRIPT="$HOME/.config/quickshell/scripts/apply-palette.sh"
+    if [ -x "$PALETTE_SCRIPT" ]; then
+        "$PALETTE_SCRIPT" "$SELECTED_PATH"
+    else
+        wallust run "$SELECTED_PATH"
+    fi
 else
     printf 'wallust is not installed; wallpaper changed without regenerating the color palette.\n' >&2
 fi

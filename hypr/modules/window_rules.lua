@@ -91,6 +91,24 @@ hl.window_rule({
 -- =========================================================
 
 hl.window_rule({
+	name = "veyra-appearance-app",
+	match = {
+		title = "^Veyra Appearance$",
+		initial_title = "^Veyra Appearance$",
+	},
+	float = true,
+	center = true,
+})
+
+hl.on("window.open", function(win)
+	if not win.floating or win.initial_title ~= "Veyra Appearance" then
+		return
+	end
+
+	hl.dispatch(hl.dsp.window.alter_zorder({ window = win, mode = "top" }))
+end)
+
+hl.window_rule({
 	name = "suppress-maximize-events",
 
 	match = {

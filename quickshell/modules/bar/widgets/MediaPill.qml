@@ -63,7 +63,7 @@ Rectangle {
                 anchors.topMargin: -6
                 anchors.bottomMargin: -6
                 cursorShape: Qt.PointingHandCursor
-                onClicked: PanelState.toggle(root.screenName, "audio")
+                onClicked: PanelState.toggle(root.screenName, "media")
             }
         }
 

@@ -30,6 +30,8 @@ Singleton {
     signal emojiToggleRequested()
     signal emojiCloseRequested()
     signal lockRequested()
+    signal appearanceToggleRequested()
+    signal appearanceCloseRequested()
 
     function closeModalsExcept(keep) {
         if (keep !== "launcher" && launcherMapped) launcherCloseRequested();
@@ -37,6 +39,7 @@ Singleton {
         if (keep !== "powermenu" && powerMenuMapped) powerMenuCloseRequested();
         if (keep !== "cheatsheet" && cheatsheetMapped) cheatsheetCloseRequested();
         if (keep !== "emoji" && emojiPickerMapped) emojiCloseRequested();
+        if (keep !== "appearance") appearanceCloseRequested();
     }
 
     function closeAllModals() {
@@ -71,6 +74,12 @@ Singleton {
         closeModalsExcept("emoji");
         PanelState.closeAll();
         emojiToggleRequested();
+    }
+
+    function toggleAppearance() {
+        closeModalsExcept("appearance");
+        PanelState.closeAll();
+        appearanceToggleRequested();
     }
 
     function lock() {

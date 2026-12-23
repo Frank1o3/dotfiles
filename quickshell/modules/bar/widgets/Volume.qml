@@ -47,7 +47,7 @@ Rectangle {
             if (event.button === Qt.RightButton)
                 Audio.toggleMute();
             else
-                PanelState.toggle(root.screenName, "audio");
+                PanelState.toggle(root.screenName, "media");
         }
         onWheel: wheel => {
             const delta = wheel.angleDelta.y > 0 ? 0.05 : -0.05;

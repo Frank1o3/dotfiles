@@ -17,6 +17,7 @@ Scope {
     property var apps: []
     property var recents: []
     property var filteredApps: []
+    readonly property bool actionMode: searchField.text.trim().startsWith(">")
 
     onMappedChanged: OverlayState.launcherMapped = mapped
 
@@ -58,6 +59,25 @@ Scope {
         if (!app) return;
         Quickshell.execDetached(["sh", "-c", app.exec]);
         root.recents = [app.name, ...root.recents.filter(n => n !== app.name)].slice(0, 8);
+        close();
+    }
+
+    function activate(item) {
+        if (!item) return;
+        if (item.kind !== "action") {
+            launch(item);
+            return;
+        }
+
+        if (item.target === "dashboard")
+            PanelState.openToPage(PanelState.focusedScreenName(), item.page);
+        else if (item.target === "app")
+            AppWindowState.open(item.app, PanelState.focusedScreenName());
+        else if (item.target === "appearance")
+            AppearanceState.show();
+        else if (item.target === "wallpaper")
+            OverlayState.toggleWallpaper();
+
         close();
     }
 
@@ -136,8 +156,43 @@ Scope {
         return results.map(r => r.app);
     }
 
+    readonly property var shellActions: {
+        const appActions = AppRegistry.applications.map(app => ({
+            kind: "action",
+            name: app.name,
+            comment: app.subtitle,
+            symbol: app.icon,
+            keywords: app.keywords,
+            target: "app",
+            app: app.key
+        }));
+        return [
+            { kind: "action", name: "Dashboard", comment: "Home, alerts, and media controls", symbol: "󰍜", keywords: "home alerts media", target: "dashboard", page: "home" },
+            ...appActions,
+            { kind: "action", name: "Audio & Media", comment: "Output, microphone, and media controls", symbol: "󰕾", keywords: "sound volume media player", target: "dashboard", page: "media" },
+            { kind: "action", name: "Alerts", comment: "Notifications and Do Not Disturb", symbol: "󰂚", keywords: "notifications dnd", target: "dashboard", page: "notifications" },
+            { kind: "action", name: "Appearance", comment: "Wallpaper, color scheme, and palette", symbol: "󰏘", keywords: "theme scheme palette colors", target: "appearance" },
+            { kind: "action", name: "Wallpaper", comment: "Choose a desktop wallpaper", symbol: "󰸉", keywords: "background image", target: "wallpaper" }
+        ];
+    }
+
+    function searchActions(query) {
+        query = query.trim();
+        if (!query) return shellActions;
+        const results = [];
+        for (const action of shellActions) {
+            const score = fuzzyScore(query, `${action.name} ${action.keywords} ${action.comment}`);
+            if (score >= 0) results.push({ action, score });
+        }
+        results.sort((a, b) => b.score !== a.score ? b.score - a.score : a.action.name.localeCompare(b.action.name));
+        return results.map(result => result.action);
+    }
+
     function updateResults() {
-        filteredApps = searchApps(searchField.text);
+        const query = searchField.text.trim();
+        filteredApps = query.startsWith(">")
+            ? searchActions(query.slice(1))
+            : searchApps(query);
         listView.currentIndex = filteredApps.length > 0 ? 0 : -1;
     }
 
@@ -195,7 +250,7 @@ Scope {
 
     Process {
         id: appProc
-        command: ["python3", `${Quickshell.env("HOME")}/.config/quickshell/scripts/list-apps.py`]
+        command: ["python3", `${Quickshell.shellDir}/scripts/list-apps.py`]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -292,18 +347,23 @@ Scope {
                         id: searchField
                         Layout.fillWidth: true
                         Layout.preferredHeight: 48
-                        placeholderText: "Search applications…"
+                        placeholderText: "Search apps · type > for Veyra actions…"
 
                         Keys.onDownPressed: listView.incrementCurrentIndex()
                         Keys.onUpPressed: listView.decrementCurrentIndex()
                         Keys.onEscapePressed: root.close()
-                        Keys.onReturnPressed: if (listView.currentIndex >= 0 && listView.currentIndex < filteredApps.length) root.launch(filteredApps[listView.currentIndex])
-                        Keys.onEnterPressed: if (listView.currentIndex >= 0 && listView.currentIndex < filteredApps.length) root.launch(filteredApps[listView.currentIndex])
+                        Keys.onReturnPressed: if (listView.currentIndex >= 0 && listView.currentIndex < filteredApps.length) root.activate(filteredApps[listView.currentIndex])
+                        Keys.onEnterPressed: if (listView.currentIndex >= 0 && listView.currentIndex < filteredApps.length) root.activate(filteredApps[listView.currentIndex])
                         onTextChanged: root.updateResults()
                     }
 
                     SectionLabel {
-                        visible: searchField.text.length === 0 && root.recents.length > 0
+                        visible: root.actionMode
+                        text: "VEYRA ACTIONS"
+                    }
+
+                    SectionLabel {
+                        visible: !root.actionMode && searchField.text.length === 0 && root.recents.length > 0
                         text: "Recent"
                     }
 
@@ -352,11 +412,11 @@ Scope {
 
                                     Text {
                                         anchors.centerIn: parent
-                                        visible: !appIcon.status || appIcon.status !== Image.Ready
-                                        text: (rowCard.modelData.name || "?").slice(0, 1).toUpperCase()
+                                        visible: !!rowCard.modelData.symbol || !appIcon.status || appIcon.status !== Image.Ready
+                                        text: rowCard.modelData.symbol || (rowCard.modelData.name || "?").slice(0, 1).toUpperCase()
                                         color: Colors.accentColor
-                                        font.family: Appearance.fontFamily
-                                        font.pixelSize: 15
+                                        font.family: rowCard.modelData.symbol ? Appearance.iconFont : Appearance.fontFamily
+                                        font.pixelSize: rowCard.modelData.symbol ? Appearance.iconSizeLarge : 15
                                         font.weight: Font.Bold
                                     }
 
@@ -368,6 +428,7 @@ Scope {
                                         sourceSize.height: 32
                                         fillMode: Image.PreserveAspectFit
                                         asynchronous: true
+                                        visible: !rowCard.modelData.symbol
                                         source: {
                                             if (!rowCard.modelData.icon) return "";
                                             return rowCard.modelData.icon.startsWith("/")
@@ -382,7 +443,7 @@ Scope {
                                     spacing: 2
 
                                     Text {
-                                        text: root.highlight(rowCard.modelData.name, searchField.text)
+                                        text: root.highlight(rowCard.modelData.name, root.actionMode ? searchField.text.trim().slice(1).trim() : searchField.text)
                                         textFormat: Text.RichText
                                         color: Colors.foregroundColor
                                         font.family: Appearance.fontFamily
@@ -419,7 +480,7 @@ Scope {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onEntered: listView.currentIndex = rowCard.index
-                                onClicked: root.launch(rowCard.modelData)
+                                onClicked: root.activate(rowCard.modelData)
                             }
                         }
 
@@ -445,7 +506,7 @@ Scope {
                         Item { Layout.fillWidth: true }
 
                         Text {
-                            text: `${filteredApps.length} apps`
+                            text: `${filteredApps.length} ${root.actionMode ? "actions" : "apps"}`
                             color: Colors.textMuted
                             font.pixelSize: 10
                             font.family: Appearance.monoFont

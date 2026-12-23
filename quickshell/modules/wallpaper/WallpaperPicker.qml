@@ -66,7 +66,7 @@ Scope {
 
     Process {
         id: listProc
-        command: ["python3", `${Quickshell.env("HOME")}/.config/quickshell/scripts/list-wallpapers.py`]
+        command: ["python3", `${Quickshell.shellDir}/scripts/list-wallpapers.py`]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {

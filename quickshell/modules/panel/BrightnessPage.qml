@@ -9,6 +9,8 @@ Item {
 
     implicitHeight: content.implicitHeight
 
+    Component.onCompleted: Brightness.refresh()
+
     ColumnLayout {
         id: content
         anchors.fill: parent

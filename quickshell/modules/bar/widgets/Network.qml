@@ -4,11 +4,12 @@ import qs.config
 import qs.services
 
 // Bar network indicator backed by native Net singleton (zero nmcli polling).
-// Left-click opens the built-in Wi-Fi page; right-click toggles Wi-Fi.
+// Left-click opens the bar-attached Wi-Fi panel; right-click toggles Wi-Fi.
 Rectangle {
     id: root
     property bool compact: false
     property string screenName: ""
+    signal openAppRequested(string appName)
 
     implicitWidth: label.implicitWidth + 12
     implicitHeight: 28
@@ -45,7 +46,7 @@ Rectangle {
             if (event.button === Qt.RightButton)
                 Net.toggleWifi();
             else
-                PanelState.toggle(root.screenName, "wifi");
+                root.openAppRequested("wifi");
         }
     }
 }

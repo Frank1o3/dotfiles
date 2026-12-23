@@ -99,7 +99,7 @@ Item {
             }
         }
 
-        // Optional detail drill-in button (e.g. jump straight to Wi-Fi / BT page)
+        // Optional shortcut to a related dashboard section.
         Rectangle {
             visible: root.hasDetails
             Layout.preferredWidth: 26

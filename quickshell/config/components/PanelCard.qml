@@ -1,7 +1,7 @@
 import QtQuick
 import qs.config
 
-// Shared inner container card used across Control Center pages and overlays.
+// Shared inner container card used across dashboard pages and overlays.
 Rectangle {
     id: root
 

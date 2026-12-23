@@ -53,7 +53,7 @@ Scope {
         { name: "Desktop & session", icon: "󰒓", binds: [
             { keys: ["Super", "W"], desc: "Choose wallpaper" },
             { keys: ["Super", "Shift", "W"], desc: "Arrange and resize shell widgets" },
-            { keys: ["Super", "N"], desc: "Toggle control center" },
+            { keys: ["Super", "N"], desc: "Open Alerts" },
             { keys: ["Super", "Shift", "E"], desc: "Open power menu" },
             { keys: ["Arrows / 1–6"], desc: "Choose a power action; Enter runs it" },
             { keys: ["Super", "Shift", "R"], desc: "Reload Hyprland" },

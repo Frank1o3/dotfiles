@@ -1,6 +1,6 @@
 -- ~/.config/hypr/monitors.lua
 
-local primary_monitor = "DP-1"
+local primary_monitor = "DP-2"
 
 -- 1. Primary monitor positioned at 0x0
 hl.monitor({
@@ -16,7 +16,7 @@ hl.monitor({
 hl.monitor({
 	output = "VGA-1",
 	mode = "1680x1050@59.95Hz",
-	position = "1920x-30",
+	position = "1920x0",
 	scale = 1.0,
 	cm = "srgb"
 })

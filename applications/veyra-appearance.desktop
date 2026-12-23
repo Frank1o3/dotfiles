@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Veyra Appearance
+Comment=Choose a wallpaper and configure the generated color palette
+Exec=qs ipc call appearance open
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Type=Application
+Categories=Settings;DesktopSettings;
+StartupNotify=false

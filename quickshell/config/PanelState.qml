@@ -1,47 +1,76 @@
 pragma Singleton
 import Quickshell
+import Quickshell.Hyprland
 
 Singleton {
-    // Per-monitor control-center state: keyed by screen name.
-    property var _openScreens: ({})
-    property string targetPage: "home"
-    readonly property bool anyOpen: Object.keys(_openScreens).length > 0
+    property var screens: ({})
+    readonly property bool anyOpen: Object.keys(screens).length > 0
+
+    function focusedScreenName() {
+        return Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "application";
+    }
 
     function isOpen(screenName) {
-        return !!_openScreens[screenName];
+        return !!screens[screenName];
+    }
+
+    function pageFor(screenName) {
+        return screens[screenName]?.page ?? "home";
+    }
+
+    function setPage(screenName, page) {
+        if (!isOpen(screenName))
+            return;
+        page = page || "home";
+        if (pageFor(screenName) === page)
+            return;
+        const copy = Object.assign({}, screens);
+        copy[screenName] = { page: page };
+        screens = copy;
     }
 
     function setOpen(screenName, open, page) {
-        let copy = Object.assign({}, _openScreens);
+        const copy = Object.assign({}, screens);
         if (open) {
+            AppWindowState.close(screenName);
             OverlayState.closeAllModals();
-            copy[screenName] = true;
-            if (page) targetPage = page;
+            copy[screenName] = { page: page || pageFor(screenName) };
         } else {
             delete copy[screenName];
         }
-        _openScreens = copy;
+        screens = copy;
     }
 
     function toggle(screenName, page) {
         if (isOpen(screenName)) {
-            if (page && targetPage !== page) {
-                targetPage = page;
-            } else {
-                setOpen(screenName, false);
-            }
+            if (page && pageFor(screenName) !== page)
+                setPage(screenName, page);
+            else
+                close(screenName);
         } else {
             setOpen(screenName, true, page || "home");
         }
     }
 
     function openToPage(screenName, page) {
+        AppWindowState.close(screenName);
         OverlayState.closeAllModals();
-        targetPage = page || "home";
-        setOpen(screenName, true, targetPage);
+        const copy = Object.assign({}, screens);
+        copy[screenName] = { page: page || "home" };
+        screens = copy;
+    }
+
+    function close(screenName) {
+        AppWindowState.close(screenName);
+        if (!(screenName in screens))
+            return;
+        const copy = Object.assign({}, screens);
+        delete copy[screenName];
+        screens = copy;
     }
 
     function closeAll() {
-        _openScreens = {};
+        AppWindowState.closeAll();
+        screens = ({});
     }
 }

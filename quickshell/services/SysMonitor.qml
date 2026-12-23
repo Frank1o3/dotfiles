@@ -4,8 +4,8 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Single hardware telemetry service. Runs only while the Control Center is open
-// and outside Game Mode, replacing duplicate polling across pages.
+// Single hardware telemetry service. Runs only while the system monitor is open
+// and outside Game Mode, avoiding duplicate polling across pages.
 Singleton {
     id: root
 
@@ -20,7 +20,7 @@ Singleton {
 
     Process {
         id: proc
-        command: [`${Quickshell.env("HOME")}/.config/quickshell/scripts/sysmon.sh`]
+        command: [`${Quickshell.shellDir}/scripts/sysmon.sh`]
         running: root.active && !GameMode.active
 
         stdout: SplitParser {

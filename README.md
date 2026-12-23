@@ -6,8 +6,7 @@ and dynamic wallpaper-based theming.
 This repo is not a generic dotfiles dump. It is a focused desktop
 rice designed to feel modern, fast, and polished: glassy panels,
 modular Hyprland config, a compact QuickShell bar, wallpaper-driven
-color generation, and a control center that feels more like a desktop
-shell than a utility panel.
+color generation, and a bar-attached dashboard with dedicated desktop apps.
 
 ---
 
@@ -19,7 +18,9 @@ shell than a utility panel.
 - Wallpaper-synced palettes for Quickshell, Hyprlock, GTK 4, Qt 6, Kitty, and SDDM
 - Wallpaper picker and wallpaper-driven recoloring
 - Draggable desktop clock, system stats, and launcher widgets (Super+Shift+W)
-- Launcher, notification surface, power menu, and control center
+- Launcher, notification surface, power menu, and Dashboard panel
+- Bar-connected panels for Displays, Wi-Fi, Bluetooth, System Monitor, and Settings
+- Standalone Appearance and Wallpaper applications with wallpaper-driven palettes
 - Modular setup for status widgets, keybinds, layouts, animations,
   and rules
 - Standard Fish command handling with direnv support for approved project
@@ -33,8 +34,19 @@ keyboard-driven.
 
 The wallpaper picker uses a keyboard-operable coverflow. Its selected wallpaper
 drives the Quickshell, lock screen, GTK, Qt, terminal, and SDDM colors through
-Wallust. On first install, `setup.sh` generates the palette from the default
-wallpaper when Wallust is available.
+Wallust. The Appearance app lets users select dark or light output and choose
+Wallust's salience, ANSI, or k-means palette extraction. On first install,
+`setup.sh` generates the palette from the default wallpaper when Wallust is
+available.
+
+The Dashboard opens as a compact panel attached to the bar from its toggle or
+the application menu. Its sections are Home, Alerts, and Media, with a Lock
+action. Super+N opens Alerts. Displays, Wi-Fi, Bluetooth, System Monitor, and
+Settings open as panels attached to that same bar surface. Hover the
+quick-controls button at the bar's right end for Wi-Fi, Bluetooth, Do Not
+Disturb, Caffeine, Game Mode, and brightness controls. The launcher also has a
+Veyra action mode: open it and type `>` to search those apps alongside
+Appearance and Wallpaper.
 
 ---
 

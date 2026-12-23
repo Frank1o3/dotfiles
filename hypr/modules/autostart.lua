@@ -31,13 +31,20 @@ return function(WALLPAPER_DIR)
 		)
 
 		-- Give the daemon a moment to initialize before setting the wallpaper
+		local home = os.getenv("HOME") or "/home/default"
+		local palette_script = home .. "/.config/quickshell/scripts/apply-palette.sh"
 		hl.exec_cmd(
-			"sleep 0.5 && (command -v wallust >/dev/null 2>&1 && wallust run '" .. WALLPAPER_DIR .. "/wallpaper.jpg'; awww img '" .. WALLPAPER_DIR .. "/wallpaper.jpg')"
+			"sleep 0.5 && (command -v wallust >/dev/null 2>&1 && '" .. palette_script .. "' '" .. WALLPAPER_DIR .. "/wallpaper.jpg'; awww img '" .. WALLPAPER_DIR .. "/wallpaper.jpg')"
 		)
 
 		-- QuickShell
 		hl.exec_cmd(
 			"sh -c 'pgrep -x quickshell >/dev/null || quickshell >/dev/null 2>&1 &'"
+		)
+
+		-- Show the post-install AUR work in a Kitty window on the first login.
+		hl.exec_cmd(
+			"sh -c 'if [ -x /usr/local/lib/veyra/firstboot-launch.sh ]; then /usr/local/lib/veyra/firstboot-launch.sh >/dev/null 2>&1 & fi'"
 		)
 
 		-- Idle management (lock / dpms off / suspend on timers)

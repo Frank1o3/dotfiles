@@ -16,7 +16,7 @@ Singleton {
     property int _queuedPercent: -1
     property string _queuedDeviceId: ""
 
-    readonly property string script: `${Quickshell.env("HOME")}/.config/quickshell/scripts/frankly_display_v0.3.py`
+    readonly property string script: `${Quickshell.shellDir}/scripts/frankly_display_v0.3.py`
     readonly property string icon: percent <= 25 ? "󰃞" : percent <= 60 ? "󰃟" : "󰃠"
     signal brightnessChangedForOsd(int percent)
 

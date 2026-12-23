@@ -157,7 +157,10 @@ chmod +x "$TARGET_HOME/.config/quickshell/scripts/"*.sh 2>/dev/null || true
 
 # If running as root on behalf of a user, ensure correct ownership
 if [ "$(id -u)" -eq 0 ] && [ "$TARGET_USER" != "root" ]; then
-    chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.config" "$TARGET_HOME/wallpapers"
+    chown -R "$TARGET_USER:$TARGET_USER" \
+        "$TARGET_HOME/.config" \
+        "$TARGET_HOME/.local/share/applications" \
+        "$TARGET_HOME/wallpapers"
 fi
 
 if [ "$CONFIG_ONLY" -eq 0 ] && [ -n "${DISPLAY:-${WAYLAND_DISPLAY:-}}" ]; then

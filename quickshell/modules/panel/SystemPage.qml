@@ -11,6 +11,9 @@ ColumnLayout {
     id: root
     spacing: 12
 
+    Component.onCompleted: SysMonitor.active = true
+    Component.onDestruction: Qt.callLater(() => SysMonitor.active = AppWindowState.appCount("system") > 0)
+
     readonly property UPowerDevice bat: UPower.displayDevice
 
     RowLayout {
@@ -18,7 +21,7 @@ ColumnLayout {
         Text {
             text: GameMode.active
                 ? "Game Mode active — hardware sampling paused to keep overhead zero."
-                : "Telemetry is sampled only while this panel is open."
+                : "Telemetry is sampled only while this window is open."
             color: Colors.textMuted
             font.family: Appearance.fontFamily
             font.pixelSize: Appearance.fontSizeSmall

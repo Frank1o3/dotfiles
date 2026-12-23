@@ -8,14 +8,15 @@ Rectangle {
     implicitWidth: 30
     implicitHeight: 28
     radius: Appearance.radiusMedium
-    color: (root.panelOpen && PanelState.targetPage === "notifications")
+    color: (root.panelOpen && PanelState.pageFor(root.screenName) === "notifications")
         ? Colors.accentSurface
         : (mouse.containsMouse ? Colors.surfaceHover : "transparent")
-    border.width: (root.panelOpen && PanelState.targetPage === "notifications") ? 1 : 0
+    border.width: (root.panelOpen && PanelState.pageFor(root.screenName) === "notifications") ? 1 : 0
     border.color: Colors.accentOutline
     scale: mouse.pressed ? 0.92 : 1
 
     property bool panelOpen: false
+    property string screenName: ""
     signal togglePanel()
     signal toggleDnd()
 
@@ -33,7 +34,7 @@ Rectangle {
         anchors.centerIn: parent
         color: Notifications.dnd
             ? Colors.textDim
-            : ((root.panelOpen && PanelState.targetPage === "notifications") ? Colors.accentColor : Colors.textMain)
+            : ((root.panelOpen && PanelState.pageFor(root.screenName) === "notifications") ? Colors.accentColor : Colors.textMain)
         font.family: Appearance.iconFont
         font.pixelSize: Appearance.iconSize
         text: Notifications.dnd ? "󰂛" : "󰂚"

@@ -12,7 +12,7 @@ Singleton {
 
     Process {
         id: proc
-        command: ["sh", `${Quickshell.env("HOME")}/.config/quickshell/scripts/cava.sh`]
+        command: ["sh", `${Quickshell.shellDir}/scripts/cava.sh`]
         running: root.isPlaying && !GameMode.active
 
         stdout: SplitParser {
