@@ -98,7 +98,7 @@ Item {
     }
 
     Component { id: displaysPage; BrightnessPage {} }
-    Component { id: wifiPage; WifiPage {} }
+    Component { id: wifiPage; WifiPage { screenName: root.screenName } }
     Component { id: bluetoothPage; BluetoothPage {} }
     Component { id: systemPage; SystemPage {} }
     Component {

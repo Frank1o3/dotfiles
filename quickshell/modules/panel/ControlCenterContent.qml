@@ -11,7 +11,7 @@ ColumnLayout {
 
     spacing: 12
     implicitWidth: 760
-    implicitHeight: 420
+    implicitHeight: 410
 
     property string screenName: ""
     property bool panelOpen: false

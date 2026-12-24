@@ -41,9 +41,18 @@ Scope {
             readonly property int quickControlsWidth: 360
             readonly property int quickControlsHeight: 410
             readonly property int panelWidth: dashboardOpen ? 800 : ((appInfo?.width ?? 680) + 28)
-            readonly property int panelHeight: dashboardOpen ? 448 : ((appInfo?.height ?? 390) + 28)
+            readonly property int panelHeight: {
+                if (dashboardOpen)
+                    return 538;
+                const contentHeight = AppWindowState.isExpanded(modelData.name)
+                    ? (appInfo?.expandedHeight ?? appInfo?.height ?? 390)
+                    : (appInfo?.height ?? 390);
+                return contentHeight + 28;
+            }
             readonly property real panelX: {
                 if (dashboardOpen)
+                    return (width - panelWidth) / 2;
+                if (appInfo?.centered === true)
                     return (width - panelWidth) / 2;
                 const anchor = AppWindowState.anchorFor(modelData.name);
                 if (anchor < 0)

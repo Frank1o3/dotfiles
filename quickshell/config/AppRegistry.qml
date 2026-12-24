@@ -21,7 +21,9 @@ Singleton {
             keywords: "network internet wireless",
             icon: "󰖩",
             width: 690,
-            height: 450
+            height: 450,
+            expandedHeight: 540,
+            centered: true
         },
         {
             key: "bluetooth",

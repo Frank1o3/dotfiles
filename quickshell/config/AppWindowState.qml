@@ -12,6 +12,10 @@ Singleton {
         return openApps[screenName]?.anchorX ?? -1;
     }
 
+    function isExpanded(screenName) {
+        return openApps[screenName]?.expanded ?? false;
+    }
+
     function isOpen(screenName) {
         return appFor(screenName).length > 0;
     }
@@ -27,7 +31,15 @@ Singleton {
         OverlayState.closeAllModals();
         PanelState.close(screenName);
         const copy = Object.assign({}, openApps);
-        copy[screenName] = { appName: appName, anchorX: anchorX ?? -1 };
+        copy[screenName] = { appName: appName, anchorX: anchorX ?? -1, expanded: false };
+        openApps = copy;
+    }
+
+    function setExpanded(screenName, expanded) {
+        if (!(screenName in openApps) || isExpanded(screenName) === expanded)
+            return;
+        const copy = Object.assign({}, openApps);
+        copy[screenName] = Object.assign({}, openApps[screenName], { expanded: expanded });
         openApps = copy;
     }
 

@@ -14,10 +14,35 @@ Scope {
     id: root
 
     property string errorMessage: ""
+    property string pendingPassword: ""
     readonly property string currentUser: Quickshell.env("USER") || "user"
     readonly property UPowerDevice bat: UPower.displayDevice
 
     signal authFailed()
+
+    function flushPendingPassword() {
+        if (pendingPassword.length === 0 || !pam.responseRequired)
+            return;
+
+        const response = pendingPassword;
+        pendingPassword = "";
+        pam.respond(response);
+    }
+
+    function submitPassword(password) {
+        if (!sessionLock.locked || password.length === 0 || pendingPassword.length > 0)
+            return;
+
+        errorMessage = "";
+        pendingPassword = password;
+        if (!pam.active && !pam.start()) {
+            pendingPassword = "";
+            errorMessage = "Could not start authentication";
+            return;
+        }
+
+        flushPendingPassword();
+    }
 
     Connections {
         target: OverlayState
@@ -27,9 +52,9 @@ Scope {
     IpcHandler {
         target: "lockscreen"
         function lock(): void { sessionLock.locked = true; }
-        function unlock(): void { sessionLock.unlock(); }
+        function unlock(): void { sessionLock.locked = false; }
         function toggle(): void {
-            if (sessionLock.locked) sessionLock.unlock();
+            if (sessionLock.locked) sessionLock.locked = false;
             else sessionLock.locked = true;
         }
     }
@@ -40,21 +65,29 @@ Scope {
         config: "login"
 
         onCompleted: result => {
+            root.pendingPassword = "";
             if (result === PamResult.Success) {
                 root.errorMessage = "";
-                sessionLock.unlock();
+                sessionLock.locked = false;
             } else {
-                root.errorMessage = "Incorrect password";
+                root.errorMessage = result === PamResult.Failed
+                    ? "Incorrect password"
+                    : `Authentication ${PamResult.toString(result).toLowerCase()}`;
                 root.authFailed();
-                pam.start();
+                if (result === PamResult.Failed) {
+                    Qt.callLater(() => {
+                        if (sessionLock.locked && !pam.active)
+                            pam.start();
+                    });
+                }
             }
         }
 
         onError: err => {
             root.errorMessage = PamError.toString(err);
-            root.authFailed();
-            pam.start();
         }
+
+        onPamMessage: root.flushPendingPassword()
     }
 
     WlSessionLock {
@@ -63,7 +96,9 @@ Scope {
         onLockedChanged: {
             if (locked) {
                 root.errorMessage = "";
-                pam.start();
+                root.pendingPassword = "";
+                if (!pam.active && !pam.start())
+                    root.errorMessage = "Could not start authentication";
             }
         }
 
@@ -255,6 +290,19 @@ Scope {
                                 placeholderTextColor: Colors.textDim
                                 clip: true
 
+                                Component.onCompleted: {
+                                    if (sessionLock.locked)
+                                        Qt.callLater(() => passwordInput.forceActiveFocus());
+                                }
+
+                                Connections {
+                                    target: sessionLock
+                                    function onLockedChanged() {
+                                        if (sessionLock.locked)
+                                            Qt.callLater(() => passwordInput.forceActiveFocus());
+                                    }
+                                }
+
                                 background: Rectangle {
                                     radius: Appearance.cardRadius
                                     color: Colors.surfaceSubtle
@@ -266,11 +314,8 @@ Scope {
                                 }
 
                                 onAccepted: {
-                                    if (passwordInput.text.length > 0) {
-                                        root.errorMessage = "";
-                                        pam.respond(passwordInput.text);
-                                        passwordInput.text = "";
-                                    }
+                                    root.submitPassword(passwordInput.text);
+                                    passwordInput.text = "";
                                 }
 
                                 Rectangle {

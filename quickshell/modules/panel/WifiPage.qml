@@ -11,17 +11,69 @@ ColumnLayout {
     id: root
     spacing: 12
 
+    property string screenName: ""
     readonly property var wifiDevice: Net.wifiDevice
     readonly property var wiredDevice: Net.wiredDevice
     property var selectedNetwork: null
+    property var connectingNetwork: null
+    property var disconnectingNetwork: null
     property string errorMessage: ""
+    property string statusMessage: ""
     property bool showPassword: false
 
-    Component.onCompleted: if (wifiDevice && Networking.wifiEnabled) wifiDevice.scannerEnabled = true
+    function networkNeedsPassword(network) {
+        return network.security === WifiSecurityType.WpaPsk
+            || network.security === WifiSecurityType.Wpa2Psk
+            || network.security === WifiSecurityType.Sae;
+    }
+
+    function connectNetwork(network) {
+        errorMessage = "";
+        statusMessage = `Connecting to ${network.name || "network"}…`;
+        connectingNetwork = network;
+        disconnectingNetwork = null;
+        network.connect();
+    }
+
+    function disconnectNetwork(network) {
+        errorMessage = "";
+        statusMessage = `Disconnecting from ${network.name || "network"}…`;
+        disconnectingNetwork = network;
+        connectingNetwork = null;
+        network.disconnect();
+    }
+
+    function connectWithPassword() {
+        if (!selectedNetwork)
+            return;
+        if (psk.text.length === 0) {
+            errorMessage = "Enter the network password.";
+            return;
+        }
+
+        errorMessage = "";
+        statusMessage = `Connecting to ${selectedNetwork.name || "network"}…`;
+        connectingNetwork = selectedNetwork;
+        selectedNetwork.connectWithPsk(psk.text);
+        psk.text = "";
+        selectedNetwork = null;
+    }
+
+    function connectWithSavedPassword() {
+        if (!selectedNetwork)
+            return;
+        connectNetwork(selectedNetwork);
+        selectedNetwork = null;
+    }
 
     onSelectedNetworkChanged: {
         showPassword = false;
-        if (selectedNetwork) Qt.callLater(() => psk.forceActiveFocus());
+        AppWindowState.setExpanded(screenName, selectedNetwork !== null);
+        if (selectedNetwork) {
+            errorMessage = "";
+            statusMessage = "";
+            Qt.callLater(() => psk.forceActiveFocus());
+        }
     }
 
     // Top Header: Wi-Fi Power Toggle
@@ -139,9 +191,12 @@ ColumnLayout {
         GlassButton {
             Layout.fillWidth: true
             icon: root.wifiDevice?.scannerEnabled ? "󰑐" : "󰤨"
-            text: root.wifiDevice?.scannerEnabled ? "Scanning…" : "Scan Networks"
+            text: root.wifiDevice?.scannerEnabled ? "Stop Scan" : "Scan Networks"
             accent: root.wifiDevice?.scannerEnabled ?? false
-            onClicked: if (root.wifiDevice) root.wifiDevice.scannerEnabled = true
+            onClicked: {
+                if (root.wifiDevice)
+                    root.wifiDevice.scannerEnabled = !root.wifiDevice.scannerEnabled;
+            }
         }
 
         GlassButton {
@@ -154,7 +209,7 @@ ColumnLayout {
     // Animated Password Card
     PanelCard {
         Layout.fillWidth: true
-        visible: height > 2
+        visible: root.selectedNetwork !== null || height > 2
         Layout.preferredHeight: root.selectedNetwork !== null ? pskCol.implicitHeight + 24 : 0
         clip: true
         highlighted: true
@@ -203,6 +258,8 @@ ColumnLayout {
                     onAccepted: connectBtn.clicked()
                     Keys.onEscapePressed: {
                         psk.text = "";
+                        root.errorMessage = "";
+                        root.statusMessage = "";
                         root.selectedNetwork = null;
                     }
                 }
@@ -216,20 +273,21 @@ ColumnLayout {
                     id: connectBtn
                     text: "Connect"
                     accent: true
-                    onClicked: {
-                        root.errorMessage = "";
-                        if (root.selectedNetwork) {
-                            root.selectedNetwork.connectWithPsk(psk.text);
-                            psk.text = "";
-                            root.selectedNetwork = null;
-                        }
-                    }
+                    onClicked: root.connectWithPassword()
+                }
+
+                GlassButton {
+                    visible: root.selectedNetwork?.known ?? false
+                    text: "Use saved"
+                    onClicked: root.connectWithSavedPassword()
                 }
 
                 GlassButton {
                     text: "Cancel"
                     onClicked: {
                         psk.text = "";
+                        root.errorMessage = "";
+                        root.statusMessage = "";
                         root.selectedNetwork = null;
                     }
                 }
@@ -240,17 +298,17 @@ ColumnLayout {
     // Error message banner
     PanelCard {
         Layout.fillWidth: true
-        visible: root.errorMessage.length > 0
+        visible: root.errorMessage.length > 0 || root.statusMessage.length > 0
         implicitHeight: errText.implicitHeight + 16
-        color: Colors.dangerSurface
-        border.color: Colors.alpha(Colors.danger, 0.45)
+        color: root.errorMessage.length > 0 ? Colors.dangerSurface : Colors.accentSurface
+        border.color: root.errorMessage.length > 0 ? Colors.alpha(Colors.danger, 0.45) : Colors.accentOutline
 
         Text {
             id: errText
             anchors.fill: parent
             anchors.margins: 8
-            text: `Connection error: ${root.errorMessage}`
-            color: Colors.danger
+            text: root.errorMessage.length > 0 ? `Connection error: ${root.errorMessage}` : root.statusMessage
+            color: root.errorMessage.length > 0 ? Colors.danger : Colors.foregroundColor
             font.family: Appearance.fontFamily
             font.pixelSize: Appearance.fontSizeSmall
             wrapMode: Text.Wrap
@@ -315,8 +373,9 @@ ColumnLayout {
                         spacing: 6
                         Text {
                             text: netCard.modelData.connected
-                                ? "Connected"
-                                : (netCard.modelData.known ? "Saved" : `${Math.round((netCard.modelData.signalStrength ?? 0) * 100)}% signal`)
+                                ? (root.disconnectingNetwork === netCard.modelData ? "Disconnecting…" : "Connected")
+                                : (root.connectingNetwork === netCard.modelData ? "Connecting…"
+                                    : (netCard.modelData.known ? "Saved" : `${Math.round((netCard.modelData.signalStrength ?? 0) * 100)}% signal`))
                             color: netCard.modelData.connected ? Colors.accentColor : Colors.textMuted
                             font.family: Appearance.fontFamily
                             font.pixelSize: Appearance.fontSizeSmall
@@ -338,15 +397,25 @@ ColumnLayout {
                 }
 
                 GlassButton {
-                    text: netCard.modelData.connected ? "Connected" : "Connect"
+                    text: netCard.modelData.connected
+                        ? (root.disconnectingNetwork === netCard.modelData ? "Disconnecting…" : "Disconnect")
+                        : (root.connectingNetwork === netCard.modelData ? "Connecting…" : "Connect")
                     accent: netCard.modelData.connected
+                    enabled: !netCard.modelData.stateChanging
                     onClicked: {
-                        if (netCard.modelData.connected) return;
                         root.errorMessage = "";
-                        if (netCard.modelData.known || netCard.modelData.security === WifiSecurityType.Open || netCard.modelData.security === WifiSecurityType.Owe)
-                            netCard.modelData.connect();
-                        else
+                        root.statusMessage = "";
+                        if (netCard.modelData.connected) {
+                            root.disconnectNetwork(netCard.modelData);
+                        } else if (root.networkNeedsPassword(netCard.modelData)) {
                             root.selectedNetwork = netCard.modelData;
+                        } else if (netCard.modelData.known
+                                || netCard.modelData.security === WifiSecurityType.Open
+                                || netCard.modelData.security === WifiSecurityType.Owe) {
+                            root.connectNetwork(netCard.modelData);
+                        } else {
+                            root.statusMessage = "Configure this network in Advanced settings.";
+                        }
                     }
                 }
             }
@@ -355,6 +424,22 @@ ColumnLayout {
                 target: modelData
                 function onConnectionFailed(reason) {
                     root.errorMessage = ConnectionFailReason.toString(reason);
+                    root.statusMessage = "";
+                    if (root.connectingNetwork === modelData)
+                        root.connectingNetwork = null;
+                    if (root.disconnectingNetwork === modelData)
+                        root.disconnectingNetwork = null;
+                }
+                function onConnectedChanged() {
+                    if (modelData.connected && root.connectingNetwork === modelData) {
+                        root.connectingNetwork = null;
+                        root.errorMessage = "";
+                        root.statusMessage = `Connected to ${modelData.name || "network"}.`;
+                    } else if (!modelData.connected && root.disconnectingNetwork === modelData) {
+                        root.disconnectingNetwork = null;
+                        root.errorMessage = "";
+                        root.statusMessage = `Disconnected from ${modelData.name || "network"}.`;
+                    }
                 }
             }
 
