@@ -159,7 +159,7 @@ chmod +x "$TARGET_HOME/.config/quickshell/scripts/"*.sh 2>/dev/null || true
 if [ "$(id -u)" -eq 0 ] && [ "$TARGET_USER" != "root" ]; then
     chown -R "$TARGET_USER:$TARGET_USER" \
         "$TARGET_HOME/.config" \
-        "$TARGET_HOME/.local/share/applications" \
+        "$TARGET_HOME/.local" \
         "$TARGET_HOME/wallpapers"
 fi
 
