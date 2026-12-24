@@ -14,6 +14,7 @@ Scope {
     property bool mapped: false
     property string armedCommand: ""
     property int selected: 0
+    property bool shiftHeld: false
 
     onMappedChanged: OverlayState.powerMenuMapped = mapped
 
@@ -27,11 +28,13 @@ Scope {
         closeTimer.stop();
         selected = 0;
         armedCommand = "";
+        shiftHeld = false;
         mapped = true;
         open = true;
         Qt.callLater(() => menuMouse.forceActiveFocus());
     }
     function hide() {
+        shiftHeld = false;
         open = false;
         closeTimer.restart();
     }
@@ -75,12 +78,31 @@ Scope {
         root.hide();
     }
 
+    function activateReboot() {
+        const normalCommand = "systemctl reboot";
+        const firmwareCommand = "systemctl reboot --firmware-setup";
+        let command = root.shiftHeld ? firmwareCommand : normalCommand;
+
+        // Keep an explicitly armed firmware reboot visibly armed even if Shift
+        // is released before the user confirms it.
+        if (!root.shiftHeld && root.armedCommand === firmwareCommand)
+            command = firmwareCommand;
+
+        const firmware = command === firmwareCommand;
+        runAction(
+            command,
+            firmware ? "Rebooting into UEFI" : "Rebooting",
+            firmware ? "System restarting into firmware setup" : "System restarting",
+            true
+        );
+    }
+
     function activateSelected() {
         switch (selected) {
         case 0: root.hide(); OverlayState.lock(); break;
         case 1: runAction("systemctl suspend", "Sleeping", "System suspending", false); break;
         case 2: runAction("systemctl hibernate", "Hibernating", "System hibernating", true); break;
-        case 3: runAction("systemctl reboot", "Rebooting", "System restarting", true); break;
+        case 3: root.activateReboot(); break;
         case 4: runAction("systemctl poweroff", "Shutting down", "System powering off", true); break;
         case 5: runAction("loginctl terminate-user \"$USER\"", "Signing out", "Ending Hyprland session…", true); break;
         }
@@ -115,7 +137,11 @@ Scope {
             focus: root.open
             onClicked: root.hide()
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_Left || event.key === Qt.Key_Up)
+                root.shiftHeld = event.key === Qt.Key_Shift || (event.modifiers & Qt.ShiftModifier) !== 0;
+                if (event.key === Qt.Key_Shift) {
+                    event.accepted = true;
+                    return;
+                } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Up)
                     root.selected = (root.selected + 5) % 6;
                 else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down)
                     root.selected = (root.selected + 1) % 6;
@@ -129,6 +155,13 @@ Scope {
                 else
                     return;
                 event.accepted = true;
+            }
+            Keys.onReleased: event => {
+                root.shiftHeld = event.key === Qt.Key_Shift
+                    ? false
+                    : (event.modifiers & Qt.ShiftModifier) !== 0;
+                if (event.key === Qt.Key_Shift)
+                    event.accepted = true;
             }
 
             GlassCard {
@@ -203,8 +236,13 @@ Scope {
                         GlassButton {
                             Layout.fillWidth: true; Layout.fillHeight: true
                             icon: "󰜉"
-                            text: root.armedCommand === "systemctl reboot" ? "Confirm?" : "Reboot"
+                            text: root.armedCommand === "systemctl reboot --firmware-setup"
+                                ? "Confirm UEFI?"
+                                : (root.armedCommand === "systemctl reboot"
+                                    ? "Confirm?"
+                                    : (root.shiftHeld ? "Reboot into UEFI" : "Reboot"))
                             danger: root.armedCommand === "systemctl reboot"
+                                || root.armedCommand === "systemctl reboot --firmware-setup"
                             accent: root.selected === 3
                             onClicked: { root.selected = 3; root.activateSelected() }
                         }
