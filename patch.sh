@@ -77,9 +77,9 @@ fi
 
 printf '\nLog out of the desktop session and back in before restarting Quickshell.\n'
 
-sudo install -d -o admin -g admin -m 0755 \
-  /home/admin/.local \
-  /home/admin/.local/state \
-  /home/admin/.local/state/paru
-sudo chown -R admin:admin /home/admin/.local/state/paru
+sudo install -d -o "$target_user" -g "$target_user" -m 0755 \
+  /home/"$target_user"/.local \
+  /home/"$target_user"/.local/state \
+  /home/"$target_user"/.local/state/paru
+sudo chown -R "$target_user":"$target_user" /home/"$target_user"/.local/state/paru
 sudo /usr/local/lib/veyra/firstboot-aur.sh
