@@ -34,16 +34,30 @@ if ! command -v wallust >/dev/null 2>&1; then
 fi
 
 case "$EXTRACTION" in
-    salience)
-        exec wallust run "$IMAGE_PATH" --colorspace salience --palette "$STYLE"
-        ;;
-    ansi)
-        exec wallust run "$IMAGE_PATH" --colorspace lchansi --palette "$STYLE"
-        ;;
-    kmeans)
-        exec wallust run "$IMAGE_PATH" --backend kmeans --palette "$STYLE"
-        ;;
-    *)
-        exec wallust run "$IMAGE_PATH" --colorspace salience --palette "$STYLE"
-        ;;
+    salience|ansi|kmeans) ;;
+    *) EXTRACTION=salience ;;
 esac
+
+# Wallust 4 separates the extraction palette from the dark/light style. Its
+# v3 CLI used --colorspace / --backend for extraction and --palette for style.
+if wallust run --help 2>&1 | grep -q -- '--style <STYLE>'; then
+    wallust run "$IMAGE_PATH" --palette "$EXTRACTION" --style "$STYLE"
+else
+    case "$EXTRACTION" in
+        salience)
+            wallust run "$IMAGE_PATH" --colorspace salience --palette "$STYLE"
+            ;;
+        ansi)
+            wallust run "$IMAGE_PATH" --colorspace lchansi --palette "$STYLE"
+            ;;
+        kmeans)
+            wallust run "$IMAGE_PATH" --backend kmeans --palette "$STYLE"
+            ;;
+    esac
+fi
+
+# Hyprland and Quickshell can refresh live. The toolkit and login-theme files
+# are regenerated too, for applications and greeters that read them on launch.
+if command -v hyprctl >/dev/null 2>&1; then
+    hyprctl reload >/dev/null 2>&1 || true
+fi

@@ -8,11 +8,13 @@ import qs.config.components
 Scope {
     id: root
     property bool applying: false
+    property string applyError: ""
 
     function applyPalette() {
         if (!Colors.wallpaper || root.applying)
             return;
         root.applying = true;
+        root.applyError = "";
         paletteProcess.running = true;
     }
 
@@ -26,7 +28,11 @@ Scope {
     Process {
         id: paletteProcess
         command: ["sh", `${Quickshell.shellDir}/scripts/apply-palette.sh`, Colors.wallpaper]
-        onExited: root.applying = false
+        onExited: exitCode => {
+            root.applying = false;
+            if (exitCode !== 0)
+                root.applyError = "Palette generation failed. Check Wallust and Quickshell logs.";
+        }
     }
 
     Connections {
@@ -242,8 +248,8 @@ Scope {
 
                     Text {
                         Layout.fillWidth: true
-                        text: root.applying ? "Generating colors…" : (Colors.wallpaper ? "Colors update across the shell and supported apps." : "Choose a wallpaper before generating a palette.")
-                        color: Colors.textDim
+                        text: root.applying ? "Generating colors…" : (root.applyError || (Colors.wallpaper ? "Colors update across the shell and supported apps." : "Choose a wallpaper before generating a palette."))
+                        color: root.applyError ? Colors.danger : Colors.textDim
                         font.family: Appearance.fontFamily
                         font.pixelSize: Appearance.fontSizeSmall
                         wrapMode: Text.Wrap

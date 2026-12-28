@@ -21,6 +21,7 @@ Scope {
     property string searchQuery: ""
     property string viewMode: "shelf"
     property bool applying: false
+    property string applyError: ""
 
     onMappedChanged: OverlayState.wallpaperPickerMapped = mapped
 
@@ -84,8 +85,15 @@ Scope {
         id: applyProc
         property string path: ""
         command: ["sh", Quickshell.env("HOME") + "/.config/hypr/scripts/set-wallpaper.sh", path]
-        onExited: {
-            if (root.applying) applyDoneTimer.restart();
+        onExited: exitCode => {
+            if (!root.applying)
+                return;
+            if (exitCode === 0)
+                applyDoneTimer.restart();
+            else {
+                root.applying = false;
+                root.applyError = "Wallpaper change failed. Check awww and Wallust logs.";
+            }
         }
     }
 
@@ -93,6 +101,7 @@ Scope {
         if (!path)
             return;
         root.applying = true;
+        root.applyError = "";
         applyProc.path = path;
         applyProc.running = true;
     }
@@ -568,8 +577,8 @@ Scope {
                             Text {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
-                                text: root.viewMode === "shelf" ? "← → browse   ·   Enter apply   ·   Esc close" : "Select a thumbnail to apply   ·   Esc close"
-                                color: Colors.textMuted
+                                text: root.applyError || (root.viewMode === "shelf" ? "← → browse   ·   Enter apply   ·   Esc close" : "Select a thumbnail to apply   ·   Esc close")
+                                color: root.applyError ? Colors.danger : Colors.textMuted
                                 font.family: Appearance.fontFamily
                                 font.pixelSize: 10
                             }

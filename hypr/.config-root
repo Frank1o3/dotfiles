@@ -1,2 +1,2 @@
 [DEFAULT]
-protected = monitors.lua, input.lua
+protected = input.lua

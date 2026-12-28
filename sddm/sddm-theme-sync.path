@@ -3,6 +3,7 @@ Description=Watch for wallpaper changes to resync SDDM theme
 
 [Path]
 PathChanged={HOME}/wallpapers/wallpaper.jpg
+PathChanged={HOME}/.config/quickshell/colors.json
 Unit=sddm-theme-sync.service
 
 [Install]

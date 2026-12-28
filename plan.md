@@ -97,11 +97,10 @@ Planned follow-up topics from the user (not yet investigated or implemented):
 - Give Veyra its own boot/OS identity assets, including replacing the default Arch Linux icon where appropriate.
 - Resolve missing ISO utilities such as `bsdtar`, locale configuration, and other installation details against the supplied profile and logs.
 - Decide how AUR-sourced packages should be delivered and installed. Evaluate package-source and offline/cache constraints from the real ISO build; do not assume the live ISO contains a reusable pacstrap cache.
-- Investigate Quickshell's `Quickshell.Services.Greetd` and `Quickshell.Services.Pam` APIs for a Veyra login greeter, including the service/session lifecycle, authentication, packaging, and failure recovery.
-- Treat login and lock as separate responsibilities. Determine what would provide the post-login lock screen, and preserve the existing SDDM-based path on the user's CachyOS machine unless a compatible alternative is established.
+- Veyra will use greetd with the AUR `quickshell-greetd` package. The session lock and login theme share `LockSurface.qml`; the session lock keeps its PAM `LockContext`, while the prepared greetd theme swaps in the package's greetd-backed context. First-login AUR setup prepares the theme, syncs wallpaper/palette data for the greeter user, enables greetd, and disables SDDM for later boots. The user's CachyOS machine keeps its existing SDDM path.
 - Make Veyra's installed system and build/install method leaner without losing its offline-capable install path. Compare profile-specific package archives and current cache duplication, separate the base desktop from development packages, and identify which services should be enabled by default. Measure both ISO size/build time and installed idle resource use before choosing changes.
 
-The Greetd idea is a research question, not a selected design yet. Confirm the module's actual 0.3.2 capabilities and the Veyra boot/session architecture before deciding whether it can replace SDDM in that OS.
+The selected greetd path is wired into the Veyra first-login flow. The active Quickshell 0.3.2 Greetd API and the AUR package's theme adapter were checked against their current docs/source; a real greeter boot still needs an installed-system review.
 
 ## Review checkpoints
 

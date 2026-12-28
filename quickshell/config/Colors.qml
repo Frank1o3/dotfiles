@@ -63,7 +63,9 @@ Singleton {
     }
 
     FileView {
-        path: `${Quickshell.env("HOME")}/.config/quickshell/colors.json`
+        readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME")
+            || `${Quickshell.env("HOME")}/.config`
+        path: `${configHome}/quickshell/colors.json`
         watchChanges: true
         onFileChanged: reload()
 
